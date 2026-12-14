@@ -2,7 +2,7 @@
 
 ## Read first
 
-This repository is TechSpace Launchpad, an event platform for one university club. Read [the source-of-truth specification](TechSpace_Launchpad_SOURCE_OF_TRUTH.md) before planning or changing product behavior. It contains requirements F01-F08, acceptance criteria AT-01-AT-16, architecture, release boundaries, and unresolved decisions.
+This repository is TechSpace Launchpad, an event platform for one university club. Read [the source-of-truth specification](TechSpace_Launchpad_SOURCE_OF_TRUTH.md) before planning or changing product behavior. It contains requirements F01-F08, acceptance criteria AT-01-AT-16, architecture, release boundaries, and unresolved decisions. Also check [the Launch status section in README](README.md#launch-status) before assessing launch readiness or prioritizing Release 1 blockers.
 
 The specification is **v2.0.0, draft pending stakeholder approval**. Use it as the current planning baseline; do not imply it has been approved. Once approved, it takes precedence over earlier PRDs and conversations. Keep this file and the README aligned with it without duplicating the full specification.
 

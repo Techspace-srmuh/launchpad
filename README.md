@@ -24,6 +24,21 @@ The two web apps are planned as separate deployments sharing one primary identit
 
 These are release requirements; only the development capabilities listed below are implemented. Release 1 is the launch foundation; Release 2 follows it.
 
+## Launch status
+
+**Not ready for public launch yet.** Release 1 application workflows (Phases 1–6) are implemented and locally validated (`npm run check` passes typechecking, ESLint, 90 unit tests, and both Next.js production builds), but **no frontend is deployed** and **Phase 7 (Release 1 launch gate)** remains open.
+
+### Remaining work before Release 1 launch
+
+1. **Frontend deployment & deployed Google OAuth:** Deploy `apps/student` and `apps/admin` as separate Next.js projects (see the [frontend deployment runbook](docs/runbooks/frontend-deployment.md)), decide production URLs/domains, add exact HTTPS `/account` callback URLs to Supabase Auth, and verify multi-account student logins and both initial admin accounts on the deployed origins.
+2. **Email worker & real Gmail sending:** Configure the Gmail app password and `MAIN` worker secret on a continuously running worker host, then verify real SMTP delivery, inbox placement, and hosted restarts.
+3. **Physical mobile device checks (AT-15):** Verify QR camera scanning (permission grant/denial, wrong event, duplicate scan, orientation change, backgrounding), PWA home-screen install/update, offline retry page, CSV downloads, and `.ics` calendar import on real iOS and Android devices.
+4. **Operations, recovery & open policy decisions:** Set up independent database exports, quota monitoring, and a tested restore rehearsal; provision Redis and configure CORS if enabling `NEXT_PUBLIC_MAIN_EVENTS_CACHE_ENABLED`; and finalize open Phase 0 decisions (registration cancellation policy, consent/retention, branding/domains, and stakeholder approval of [the source-of-truth specification](TechSpace_Launchpad_SOURCE_OF_TRUTH.md)).
+
+### Post-launch (Release 2)
+
+- **Phases 8–10:** Certificate templates, issuance, private downloads, public verification, and private event question threads remain Release 2 work and do not block Release 1.
+
 ## Implemented development workflows
 
 - **Student welcome:** signed-out visitors land on the three illustrated introduction slides, with skip and returning-account links. `/welcome` replays the introduction; `/account` provides Google sign-in and expandable development-only email access. Profile setup collects academic details first, then department, section and mobile number, retaining the existing protected profile save.
