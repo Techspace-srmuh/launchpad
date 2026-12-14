@@ -21,7 +21,7 @@ function accessError(failure: unknown): string {
 }
 
 export function AdminAccessPage() {
-  const { client } = useIdentity();
+  const { client, demo } = useIdentity();
   const [records, setRecords] = useState<AdminAccessRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -78,7 +78,7 @@ export function AdminAccessPage() {
     <div className="workflow-panel">
       <h2>Grant or revoke access</h2>
       <p>Admins can manage events, view participant records and manage other admins. Grant access only to people trusted to run the club.</p>
-      <p>Use the exact email of a person who has already signed in. Every change records who made it and the reason.</p>
+      <p>{demo ? "Try student@example.test. Changes affect this preview only." : "Use the exact email of a person who has already signed in. Every change records who made it and the reason."}</p>
       <form className="workflow-form" onSubmit={(event) => void save(event)}>
         <label>Account email<input type="email" autoComplete="off" required disabled={busy} maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setMessage(""); }} /></label>
         <label>Action<select aria-label="Action" value={action} disabled={busy} onChange={(event) => { setAction(event.target.value); setMessage(""); }}><option value="grant">Grant admin access</option><option value="revoke">Revoke admin access</option></select></label>
@@ -90,7 +90,7 @@ export function AdminAccessPage() {
     </div>
     <div className="workflow-panel">
       <h2>Authorized accounts</h2>
-      {loading ? <p role="status">Loading admin access…</p> : loadError ? <><p role="alert">{loadError}</p><Button variant="outline" onClick={() => setVersion((value) => value + 1)}>Retry loading admin access</Button></> : !records.length ? <p>No authorized accounts on this page.</p> : <div className="table-scroll"><table><thead><tr><th scope="col">Email</th><th scope="col">Access</th><th scope="col">Account</th><th scope="col">Updated</th></tr></thead><tbody>{records.map((record) => <tr key={record.email}><td>{record.email}</td><td>{record.active ? "Active" : "Revoked"}</td><td>{record.user_id ? "Linked" : "Awaiting first sign-in"}</td><td>{new Date(record.updated_at).toLocaleString()}</td></tr>)}</tbody></table></div>}
+      {loading ? <p role="status">Loading admin access…</p> : loadError ? <><p role="alert">{loadError}</p><Button variant="outline" onClick={() => setVersion((value) => value + 1)}>Retry loading admin access</Button></> : !records.length ? <p>No authorized accounts on this page.</p> : <div className="table-scroll"><table><thead><tr><th scope="col">Email</th><th scope="col">Access</th><th scope="col">Account</th><th scope="col">Updated</th></tr></thead><tbody>{records.map((record) => <tr key={record.email}><td data-label="Email">{record.email}</td><td data-label="Access">{record.active ? "Active" : "Revoked"}</td><td data-label="Account">{record.user_id ? "Linked" : "Awaiting first sign-in"}</td><td data-label="Updated">{new Date(record.updated_at).toLocaleString()}</td></tr>)}</tbody></table></div>}
       {!loading && !loadError && (page > 0 || records.length >= 100) && <div className="workflow-actions"><Button variant="outline" disabled={page === 0 || busy} onClick={() => setPage((value) => value - 1)}>Previous page</Button><span>Page {page + 1}</span><Button variant="outline" disabled={records.length < 100 || busy} onClick={() => setPage((value) => value + 1)}>Next page</Button></div>}
     </div>
   </section>;

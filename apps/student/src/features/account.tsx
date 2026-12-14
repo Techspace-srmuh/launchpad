@@ -6,7 +6,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CalendarCheck2, BookOpen, PencilLine, Settings2, UserRound, GraduationCap, IdCard, Mail, Network, Phone, ChartNoAxesColumnIncreasing, Building2, UsersRound, ChevronDown, type LucideIcon } from "lucide-react";
-import { isProfileComplete, useIdentity, workflowError } from "@launchpad/supabase";
+import { DemoButton, isProfileComplete, useIdentity, workflowError } from "@launchpad/supabase";
 import { Button } from "@launchpad/ui";
 import { browserConfig } from "../lib/config";
 import { AstronautDoodle } from "../components/space-doodles";
@@ -102,6 +102,7 @@ export function AccountPage() {
         {busy ? "Connecting…" : "Continue with Google"}
       </button>
       {process.env.NODE_ENV === "development" && <>
+        <DemoButton role="student" />
         <div className="sign-in-divider"><span />or<span /></div>
         <button type="button" className="sign-in-provider sign-in-email" aria-expanded={showEmail} aria-controls="development-sign-in" onClick={() => setShowEmail((value) => !value)}><Mail aria-hidden="true" /><span>Continue with Email<small>(Development only)</small></span></button>
         {showEmail && <form id="development-sign-in" onSubmit={(event) => void signIn(event)} className="sign-in-form">

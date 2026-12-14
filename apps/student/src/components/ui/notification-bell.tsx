@@ -280,6 +280,7 @@ export type NotificationBellProps = Omit<
   variant?: "count" | "dot";
   size?: number;
   color?: keyof typeof COLORS;
+  decorative?: boolean;
   asChild?: boolean;
   children?: ReactNode;
 };
@@ -290,6 +291,7 @@ export function NotificationBell({
   variant = "count",
   size = 48,
   color = "red",
+  decorative = false,
   asChild = false,
   className,
   style,
@@ -318,6 +320,14 @@ export function NotificationBell({
       {total > 0 ? `Notifications, ${total} unread` : "Notifications"}
     </span>
   );
+
+  if (decorative) {
+    return <span className="relative grid place-items-center" style={{ width: size, height: size }}>
+      {label}
+      <BellIcon side={size * ICON} swing={swing} clapper={clapper} />
+      {badge}
+    </span>;
+  }
 
   if (asChild) {
     return (

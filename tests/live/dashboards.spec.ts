@@ -82,11 +82,10 @@ test("live dashboards: admin summaries, student activity, audience isolation, an
 
   // Check admin dashboard on Control home page
   await adminPage.goto(adminOrigin);
-  await expect(adminPage.getByRole("heading", { level: 1, name: "Operations overview" })).toBeVisible();
-  await expect(adminPage.getByText("Total Events", { exact: true })).toBeVisible();
-  await expect(adminPage.getByText("Upcoming Events", { exact: true })).toBeVisible();
-  await expect(adminPage.getByText("Total Registrations", { exact: true })).toBeVisible();
-  await expect(adminPage.getByText("Total Check-ins", { exact: true })).toBeVisible();
+  await expect(adminPage.getByRole("heading", { level: 1, name: "Event Overview" })).toBeVisible();
+  for (const label of ["Live now", "Next 7 days", "Closing soon", "Drafts"]) {
+    await expect(adminPage.getByRole("navigation", { name: "Event filters" }).getByText(label)).toBeVisible();
+  }
   await expect(adminPage.getByText(eventTitle)).toBeVisible();
 
   // 3. Student logs in to Launchpad and views incomplete profile state

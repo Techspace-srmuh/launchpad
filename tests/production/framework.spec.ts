@@ -7,7 +7,9 @@ for (const surface of [
   test(`${surface.name}: production routing and development-login boundary`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript((role) => sessionStorage.setItem("launchpad-demo", role), surface.name);
     await page.goto(`${surface.origin}/account`);
+    await expect(page.getByRole("button", { name: /Try (student|admin) demo|Exit demo/ })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: surface.name === "student" ? "Sign in to continue" : "Account" })).toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
@@ -31,12 +33,18 @@ for (const surface of [
     const routes = surface.name === "student"
       ? [`/events/${id}/materials`, "/announcements", `/events/${id}`]
       : [`/events/${id}/materials`, `/events/${id}/export`, "/announcements", "/admins", `/events/${id}/attendance`, `/events/${id}/edit`, `/events/${id}/participants`, "/events/new"];
+    const studentRedirect = surface.name === "student" && (await google.count()) > 0 && await google.isEnabled();
+    const gate = page.getByRole("heading", {
+      name: studentRedirect ? "Sign in to continue" : /^(Sign in required|Setup needed)$/,
+    });
     for (const route of routes) {
       const response = await page.goto(`${surface.origin}${route}`);
       expect(response?.status()).toBe(200);
-      await expect(page.getByRole("heading", { name: /^(Sign in required|Setup needed)$/ })).toBeVisible();
+      await expect(gate).toBeVisible();
+      if (studentRedirect) await expect(page).toHaveURL(surface.origin + "/account");
       await page.reload();
-      await expect(page.getByRole("heading", { name: /^(Sign in required|Setup needed)$/ })).toBeVisible();
+      await expect(gate).toBeVisible();
+      if (studentRedirect) await expect(page).toHaveURL(surface.origin + "/account");
     }
     const missing = await page.goto(`${surface.origin}/not-a-launchpad-page`);
     expect(missing?.status()).toBe(404);

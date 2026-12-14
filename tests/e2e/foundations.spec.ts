@@ -102,3 +102,16 @@ test("student: welcome flow reaches account on mobile and desktop", async ({ pag
   await page.getByRole("link", { name: "Skip introduction", exact: true }).click();
   await expect(page).toHaveURL("http://127.0.0.1:5173/account");
 });
+
+test("Control uses a single mobile dock at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("http://127.0.0.1:5174/");
+  const dock = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(dock).toHaveCount(1);
+  await expect(page.locator(".control-header")).toBeHidden();
+  await dock.getByRole("link", { name: "Updates" }).click();
+  await expect(page).toHaveURL(/\/announcements$/);
+  await expect(dock.locator("[aria-current=page]")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

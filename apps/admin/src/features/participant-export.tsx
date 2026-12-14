@@ -1,7 +1,8 @@
 "use client";
 
+import { BackLink } from "@launchpad/ui";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useIdentity, workflowError } from "@launchpad/supabase";
 import { Button } from "@launchpad/ui";
@@ -70,7 +71,7 @@ export function ParticipantExport() {
   }
   const unapplied = draft.department.trim() !== filters.department || draft.year !== filters.year || draft.search.trim() !== filters.search;
   return <section className="workflow-section">
-    <Link href={`/events/${eventId}/participants`}>Back to participants</Link><h1>Export participants</h1>
+    <BackLink href={`/events/${eventId}/participants`}>Back to participants</BackLink><h1>Export participants</h1>
     <p>Exports name, registration number, course, branch, department, section, current year of study and registration time. Contact details and QR credentials are excluded.</p>
     <div className="workflow-panel"><form className="workflow-form" onSubmit={preview}><fieldset disabled={busy} className="workflow-form"><legend>Participant filters</legend>
       <label>Department (exact match)<input maxLength={120} value={draft.department} onChange={(event) => setDraft({ ...draft, department: event.target.value })} /></label>
@@ -80,7 +81,7 @@ export function ParticipantExport() {
       <div className="workflow-actions"><Button type="submit" disabled={loading}>Preview participants</Button><Button type="button" variant="outline" onClick={() => { setDraft(emptyFilters); setFilters({ ...emptyFilters }); }}>Clear filters</Button></div>
     </fieldset></form></div>
     <p>Preview shows up to 10 rows. Downloads include every matching participant, up to 10,000 rows and 16 MiB. Narrow filters for larger events. Each request reads a fresh snapshot, so registrations or profile changes after preview can change the download count.</p>
-    {loading ? <p role="status">Loading participant preview…</p> : snapshot && <><p role="status">{snapshot.count} matching participants</p>{snapshot.count === 0 ? <p>No participants match these filters.</p> : <div className="table-scroll"><table><thead><tr><th scope="col">Student</th><th scope="col">Registration number</th><th scope="col">Department</th><th scope="col">Current year of study</th></tr></thead><tbody>{snapshot.rows.map((row) => <tr key={row.roll_number}><td>{row.full_name}</td><td>{row.roll_number}</td><td>{row.department}</td><td>{row.academic_year}</td></tr>)}</tbody></table></div>}</>}
+    {loading ? <p role="status">Loading participant preview…</p> : snapshot && <><p role="status">{snapshot.count} matching participants</p>{snapshot.count === 0 ? <p>No participants match these filters.</p> : <div className="table-scroll"><table><thead><tr><th scope="col">Student</th><th scope="col">Registration number</th><th scope="col">Department</th><th scope="col">Current year of study</th></tr></thead><tbody>{snapshot.rows.map((row) => <tr key={row.roll_number}><td data-label="Student">{row.full_name}</td><td data-label="Registration number">{row.roll_number}</td><td data-label="Department">{row.department}</td><td data-label="Current year of study">{row.academic_year}</td></tr>)}</tbody></table></div>}</>}
     {unapplied && <p>Preview your changed filters before downloading.</p>}
     {error && <div><p role="alert">{error}</p><Button variant="outline" disabled={loading || busy} onClick={() => setVersion((value) => value + 1)}>Retry preview</Button></div>}
     <Button disabled={loading || busy || unapplied || !snapshot?.count} onClick={() => void download()}>{busy ? "Preparing CSV…" : "Download CSV"}</Button>

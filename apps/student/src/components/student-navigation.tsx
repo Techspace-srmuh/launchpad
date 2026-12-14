@@ -79,8 +79,9 @@ function StudentAccountMenu({ mobile = false }: { mobile?: boolean }) {
   }
 
   return <div className={cn("student-account", mobile && "student-account-mobile")} ref={wrapper}>
-    <button ref={trigger} className="student-account-trigger" type="button" aria-label={`Open account menu for ${name}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => { setError(""); setOpen((value) => !value); }}>
+    <button ref={trigger} className="student-account-trigger" type="button" aria-label={`Open account menu for ${name}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-current={pathname === "/profile" || pathname === "/settings" ? "page" : undefined} onClick={() => { setError(""); setOpen((value) => !value); }}>
       <span className="student-avatar">{avatarUrl ? <img src={avatarUrl} alt="" referrerPolicy="no-referrer" /> : initials}</span>
+      {mobile && <span>Account</span>}
       {!mobile && <span className="student-account-copy"><strong>{name}</strong><small>Student account</small></span>}
       {!mobile && <ChevronDown size={16} aria-hidden="true" className={cn(open && "student-chevron-open")} />}
     </button>
@@ -115,14 +116,16 @@ export function StudentSidebar() {
 
 export function StudentHeader() {
   const { unreadCount } = useAnnouncementNotifications();
+  const pathname = usePathname();
+  const title = pathname.startsWith("/profile") ? "Profile" : pathname === "/settings" ? "Settings"
+    : links.find((item) => pathname.split("/")[1] === item.href.split("/")[1])?.label ?? "Launchpad";
   return <header className="student-topbar"><div className="student-topbar-inner">
-    <div className="student-header-title"><span>STUDENT SPACE</span><strong>Explore, join, and keep up.</strong></div>
+    <div className="student-header-title"><span>LAUNCHPAD</span><strong>{title}</strong></div>
     <div className="student-header-actions">
-      <Link className="student-header-search" href="/events#event-search"><Search size={18} aria-hidden="true" /><span>Search events</span><ArrowRight size={15} aria-hidden="true" /></Link>
+      <Link className="student-header-search" aria-label="Search events" href="/events#event-search"><Search size={18} aria-hidden="true" /><span>Search events</span><ArrowRight size={15} aria-hidden="true" /></Link>
       <NavLink href="/announcements" className="student-header-icon relative" aria-label="Announcements" title="Announcements">
-        <NotificationBell count={unreadCount} size={36} color="red" className="!bg-transparent border-0 shadow-none pointer-events-none" />
+        <NotificationBell count={unreadCount} size={36} decorative />
       </NavLink>
-      <StudentAccountMenu mobile />
     </div>
   </div></header>;
 }
@@ -139,5 +142,5 @@ export function StudentMobileNav() {
         </span>
       )}
     </NavLink>
-  ))}</nav>;
+  ))}<StudentAccountMenu mobile /></nav>;
 }

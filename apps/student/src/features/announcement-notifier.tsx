@@ -5,7 +5,6 @@ import {
   useContext,
   useEffect,
   useState,
-  useRef,
   useCallback,
   type ReactNode,
 } from "react";
@@ -34,31 +33,40 @@ export function useAnnouncementNotifications() {
 }
 
 export function AnnouncementNotifierProvider({ children }: { children: ReactNode }) {
-  const { client, session } = useIdentity();
+  const { session } = useIdentity();
+  const account = session?.user.id ?? "guest";
+  return <AccountNotifications key={account} account={account}>{children}</AccountNotifications>;
+}
+
+function AccountNotifications({ account, children }: { account: string; children: ReactNode }) {
+  const { client, session, demo } = useIdentity();
+  const readKey = LAST_READ_TIME_STORAGE_KEY + ":" + account;
+  const seenKey = LAST_SEEN_STORAGE_KEY + ":" + account;
+  useEffect(() => () => { toast.dismiss("notice-" + account); }, [account]);
   const pathname = usePathname();
   const [activeAnnouncement, setActiveAnnouncement] = useState<AnnouncementItem | null>(null);
   const [unreadCount, setUnreadCount] = useState<number>(0);
-  const mountedRef = useRef(true);
+
 
   const markAllAsRead = useCallback(() => {
     try {
-      localStorage.setItem(LAST_READ_TIME_STORAGE_KEY, new Date().toISOString());
+      localStorage.setItem(readKey, new Date().toISOString());
     } catch {
       // Ignore in restricted environments
     }
     setUnreadCount(0);
-  }, []);
+  }, [readKey]);
 
   // When visiting the announcements page, mark all as read
   useEffect(() => {
-    if (pathname === "/announcements") {
+    if (session && pathname === "/announcements") {
       markAllAsRead();
     }
-  }, [pathname, markAllAsRead]);
+  }, [pathname, markAllAsRead, session]);
 
   const displayAnnouncementToast = useCallback((item: AnnouncementItem) => {
     try {
-      localStorage.setItem(LAST_SEEN_STORAGE_KEY, item.id);
+      localStorage.setItem(seenKey, item.id);
     } catch {
       // Ignore in restricted environments
     }
@@ -67,6 +75,7 @@ export function AnnouncementNotifierProvider({ children }: { children: ReactNode
       item.body.length > 85 ? `${item.body.slice(0, 85).trim()}…` : item.body;
 
     toast(item.title, {
+      id: "notice-" + account,
       description: snippet,
       action: {
         label: "Read",
@@ -76,17 +85,17 @@ export function AnnouncementNotifierProvider({ children }: { children: ReactNode
       },
       duration: 8000,
     });
-  }, []);
+  }, [account, seenKey]);
 
   // 1. Initial check on mount: fetch latest announcement and unread count
   useEffect(() => {
-    mountedRef.current = true;
-    if (!client || !session) return;
+    let active = true;
+    if (!client || !session || demo) return;
 
     const timer = setTimeout(async () => {
       try {
-        const lastReadTime = localStorage.getItem(LAST_READ_TIME_STORAGE_KEY);
-        const lastSeenId = localStorage.getItem(LAST_SEEN_STORAGE_KEY);
+        const lastReadTime = localStorage.getItem(readKey);
+        const lastSeenId = localStorage.getItem(seenKey);
 
         // Fetch recent announcements
         const { data, error } = await client
@@ -95,7 +104,7 @@ export function AnnouncementNotifierProvider({ children }: { children: ReactNode
           .order("published_at", { ascending: false })
           .limit(10);
 
-        if (error || !data || !mountedRef.current) return;
+        if (error || !data || !active) return;
 
         const items = data as AnnouncementItem[];
         if (items.length === 0) return;
@@ -127,14 +136,15 @@ export function AnnouncementNotifierProvider({ children }: { children: ReactNode
 
     return () => {
       clearTimeout(timer);
-      mountedRef.current = false;
+      active = false;
     };
-  }, [client, session, pathname, displayAnnouncementToast]);
+  }, [client, demo, session, pathname, displayAnnouncementToast, readKey, seenKey]);
 
   // 2. Realtime listener: instant trigger when admin publishes
   useEffect(() => {
-    if (!client || !session) return;
+    if (!client || !session || demo) return;
 
+    let active = true;
     const channel = client
       .channel("realtime-announcements-notifications")
       .on(
@@ -145,6 +155,7 @@ export function AnnouncementNotifierProvider({ children }: { children: ReactNode
           table: "announcements",
         },
         async (payload) => {
+          if (!active) return;
           const newRow = payload.new as Partial<AnnouncementItem>;
           if (!newRow || !newRow.id || !newRow.title || !newRow.body) return;
 
@@ -175,7 +186,7 @@ export function AnnouncementNotifierProvider({ children }: { children: ReactNode
                 .eq("user_id", session.user.id)
                 .maybeSingle();
 
-              if (data && mountedRef.current) {
+              if (data && active) {
                 setUnreadCount((c) => c + 1);
                 displayAnnouncementToast(announcement);
               }
@@ -188,9 +199,10 @@ export function AnnouncementNotifierProvider({ children }: { children: ReactNode
       .subscribe();
 
     return () => {
+      active = false;
       void client.removeChannel(channel);
     };
-  }, [client, session, displayAnnouncementToast]);
+  }, [client, demo, session, displayAnnouncementToast]);
 
   return (
     <AnnouncementNotificationContext.Provider

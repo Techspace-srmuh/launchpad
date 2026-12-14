@@ -1,20 +1,31 @@
 "use client";
 
+import { RefreshCw, UserSearch } from "lucide-react";
+import { BackLink, CalendarAction, Button } from "@launchpad/ui";
+
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@launchpad/ui";
+import { eventQuery, filters } from "./event-filters";
+import { AdminEventCard, eventTasks as tasks } from "./admin-event-card";
 import { readEvents, useIdentity, workflowError, type EventRecord, type EventStatus, type ProfileRecord, type RegistrationRecord } from "@launchpad/supabase";
 
-const date = (value: string) => new Date(value).toLocaleString();
+const date = (value: string) => new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 const localDate = (value: string) => {
   const parsed = new Date(value);
   return new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
+
 export function AdminEvents() {
   const searchParams = useSearchParams();
   const { client } = useIdentity();
+  const router = useRouter();
+  const task = tasks.find(({ id }) => id === searchParams.get("task"));
+  const filter = filters.find(({ id }) => id === searchParams.get("task"));
+  const scope = filter?.id ?? (searchParams.get("task") === "upcoming" ? "upcoming" : undefined);
+  const primaryTask = task ?? tasks.find(t => t.id === (scope === "live" ? "attendance" : scope === "drafts" ? "edit" : ""));
+  const [query, setQuery] = useState("");
   const [events, setEvents] = useState<EventRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -24,11 +35,55 @@ export function AdminEvents() {
     let active = true;
     if (!client) return;
     setLoading(true); setError("");
-    void readEvents(client, false, undefined, page * 100).then((rows) => { if (active) setEvents(rows); }).catch((failure: unknown) => { if (active) setError(workflowError(failure)); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [client, version, page]);
-  return <section className="workflow-section"><div className="workflow-heading"><h1>Events</h1><div className="workflow-actions"><Button asChild><Link href="/events/new">New event</Link></Button><Button variant="outline" onClick={() => setVersion((value) => value + 1)}>Refresh events</Button></div></div>
-    {searchParams.get("saved") === "1" && <p role="status">Event saved.</p>}{loading ? <p role="status">Loading events…</p> : error ? <p role="alert">{error}</p> : !events.length ? <p>No events yet. Create your first event.</p> : <div className="event-grid">{events.map((event) => <article key={event.id} className="workflow-panel"><span className="event-status">{event.status}</span><h2>{event.title}</h2><p>{date(event.starts_at)}</p><p>{event.venue}</p><div className="workflow-actions"><Link href={`/events/${event.id}/edit`}>Edit event</Link><Link href={`/events/${event.id}/participants`}>View participants</Link><Link href={`/events/${event.id}/materials`}>Gallery & resources</Link><Link href={`/events/${event.id}/export`}>Export CSV</Link><Link href={`/events/${event.id}/attendance`}>Scan attendance</Link></div></article>)}</div>}
+    const timer = setTimeout(async () => {
+      try {
+        let request = eventQuery(client, scope);
+        if (query.trim()) request = request.ilike("title", "%" + query.trim().replace(/[\\%_]/g, "\\$&") + "%");
+        const { data, error } = await request.order(scope === "closing" ? "registration_closes_at" : "starts_at", { ascending: !!scope })
+          .order("id").range(page * 100, page * 100 + 99);
+        if (error) throw error;
+        if (active) setEvents((data ?? []).map(row => {
+          const event = row as EventRecord & { registrations?: { count: number }[]; attendance?: { count: number }[] };
+          if (!event.registrations?.length || !event.attendance?.length) return event;
+          return { ...event, registration_count: event.registrations[0].count, attendance_count: event.attendance[0].count };
+        }));
+      } catch (failure) {
+        if (active) setError(workflowError(failure));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, query ? 220 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [client, version, page, query, scope]);
+
+  return <section className="workflow-section control-events">
+    <div className="workflow-heading">
+      <h1>{task?.label ?? filter?.label ?? (scope ? "Upcoming events" : "Events")}</h1>
+      <div className="workflow-actions">
+        <Button asChild variant="outline"><Link href="/students"><UserSearch size={16} aria-hidden="true" />Find student</Link></Button>
+        <Button asChild><Link href="/events/new">New event</Link></Button>
+        <Button variant="outline" className="refresh-events" title="Refresh events" aria-label="Refresh events" onClick={() => setVersion((value) => value + 1)}><RefreshCw size={17} /></Button>
+      </div>
+    </div>
+    <div className="event-tools">
+      <input id="event-search" aria-label="Search events by title" type="search" maxLength={160}
+        placeholder="Search events by title" value={query}
+        onChange={(event) => { setQuery(event.target.value); setPage(0); }} />
+      <select aria-label="Event task" value={task?.id ?? scope ?? ""}
+        onChange={(event) => {
+          setPage(0);
+          router.replace(event.target.value ? "/events?task=" + event.target.value : "/events", { scroll: false });
+        }}>
+        <option value="">All events</option>
+        <option value="upcoming">Upcoming events</option>
+        {filters.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        {tasks.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </select>
+    </div>
+    {searchParams.get("saved") === "1" && <p role="status">Event saved.</p>}
+    {loading ? <p role="status">Loading events…</p> : error ? <p role="alert">{error}</p>
+      : !events.length ? <p>{query || scope || page ? "No matching events. Try another search or view all events." : "No events yet. Create your first event."}</p>
+      : <div className="operation-grid">{events.map(event => <AdminEventCard key={event.id} event={event} task={primaryTask} showDeadline={scope === "closing"} />)}</div>}
     {!loading && !error && (page > 0 || events.length >= 100) && <div className="workflow-actions"><Button variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous page</Button><span>Page {page + 1}</span><Button variant="outline" disabled={events.length < 100} onClick={() => setPage((value) => value + 1)}>Next page</Button></div>}
   </section>;
 }
@@ -65,8 +120,8 @@ export function EventEditor() {
     finally { setBusy(false); }
   }
   if (loading) return <p role="status">Loading event…</p>;
-  if (eventId && !event) return <section className="workflow-panel"><h1>Event unavailable</h1>{error && <p role="alert">{error}</p>}<Button variant="outline" onClick={() => setVersion((value) => value + 1)}>Retry</Button><Link href="/events">Back to events</Link></section>;
-  return <section className="workflow-section"><Link href="/events">Back to events</Link><div className="workflow-panel"><h1>{eventId ? "Edit event" : "Create event"}</h1><p>Times use your current device time zone. Published events are visible to signed-in students. Registration rules are enforced by the database.</p>
+  if (eventId && !event) return <section className="workflow-panel"><h1>Event unavailable</h1>{error && <p role="alert">{error}</p>}<Button variant="outline" onClick={() => setVersion((value) => value + 1)}>Retry</Button><BackLink href="/events">Back to events</BackLink></section>;
+  return <section className="workflow-section"><BackLink href="/events">Back to events</BackLink><div className="workflow-panel"><h1>{eventId ? "Edit event" : "Create event"}</h1><p>Times use your current device time zone. Published events are visible to signed-in students. Registration rules are enforced by the database.</p>
     <form key={eventId ?? "new"} onSubmit={(submission) => void save(submission)} className="workflow-form event-form"><label>Title<input name="title" required maxLength={160} defaultValue={event?.title ?? ""} /></label><label>Description<textarea name="description" required maxLength={10000} rows={5} defaultValue={event?.description ?? ""} /></label><label>Poster URL (optional)<input name="poster_url" type="url" placeholder="https://" defaultValue={event?.poster_url ?? ""} /></label><label>Venue<input name="venue" required maxLength={200} defaultValue={event?.venue ?? ""} /></label><div className="form-columns"><label>Starts at<input name="starts_at" type="datetime-local" required defaultValue={event ? localDate(event.starts_at) : ""} /></label><label>Ends at<input name="ends_at" type="datetime-local" required defaultValue={event ? localDate(event.ends_at) : ""} /></label><label>Registration opens<input name="registration_opens_at" type="datetime-local" required defaultValue={event ? localDate(event.registration_opens_at) : ""} /></label><label>Registration closes<input name="registration_closes_at" type="datetime-local" required defaultValue={event ? localDate(event.registration_closes_at) : ""} /></label></div><label>Capacity<input name="capacity" aria-label="Capacity" aria-describedby="capacity-help" type="number" min="1" step="1" defaultValue={event?.capacity ?? ""} /><span id="capacity-help">Leave blank for no capacity limit.</span></label><label>Status<select aria-label="Status" name="status" defaultValue={event?.status ?? "draft"}><option value="draft">Draft</option><option value="published">Published</option><option value="closed">Closed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save event"}</Button></form>{error && <p role="alert">{error}</p>}
   </div></section>;
 }
@@ -100,5 +155,5 @@ export function EventParticipants() {
     })().catch((failure: unknown) => { if (active) setError(workflowError(failure)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [client, eventId, version, page]);
-  return <section className="workflow-section"><Link href="/events">Back to events</Link><div className="workflow-heading"><h1>Participants</h1><Button asChild variant="outline"><Link href={`/events/${eventId}/export`}>Export CSV</Link></Button><Button variant="outline" onClick={() => setVersion((value) => value + 1)}>Refresh participants</Button></div>{loading ? <p role="status">Loading participants…</p> : error ? <p role="alert">{error}</p> : !event ? <p>Event unavailable.</p> : <><h2>{event.title}</h2><p>{total} registrations{event.capacity ? ` · Capacity ${event.capacity}` : ""}</p>{!registrations.length ? <p>No registrations on this page.</p> : <div className="table-scroll"><table><thead><tr><th scope="col">Student</th><th scope="col">Roll number</th><th scope="col">Registered</th></tr></thead><tbody>{registrations.map((registration) => { const person = profiles.find((profile) => profile.user_id === registration.user_id); return <tr key={registration.id}><td>{person?.full_name ?? "Profile unavailable"}</td><td>{person?.roll_number ?? "—"}</td><td>{date(registration.created_at)}</td></tr>; })}</tbody></table></div>}{(page > 0 || total > 100) && <div className="workflow-actions"><Button variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous page</Button><span>Page {page + 1}</span><Button variant="outline" disabled={(page + 1) * 100 >= total} onClick={() => setPage((value) => value + 1)}>Next page</Button></div>}</>}</section>;
+  return <section className="workflow-section"><BackLink href="/events">Back to events</BackLink><div className="workflow-heading"><h1>Participants</h1><Button asChild variant="outline"><Link href={`/events/${eventId}/export`}>Export CSV</Link></Button><Button variant="outline" onClick={() => setVersion((value) => value + 1)}>Refresh participants</Button></div>{loading ? <p role="status">Loading participants…</p> : error ? <p role="alert">{error}</p> : !event ? <p>Event unavailable.</p> : <><h2>{event.title}</h2><CalendarAction event={event} /><p>{total} registrations{event.capacity ? ` · Capacity ${event.capacity}` : ""}</p>{!registrations.length ? <p>No registrations on this page.</p> : <div className="table-scroll"><table><thead><tr><th scope="col">Student</th><th scope="col">Roll number</th><th scope="col">Registered</th></tr></thead><tbody>{registrations.map((registration) => { const person = profiles.find((profile) => profile.user_id === registration.user_id); return <tr key={registration.id}><td data-label="Student">{person?.full_name ?? "Profile unavailable"}</td><td data-label="Roll number">{person?.roll_number ?? "—"}</td><td data-label="Registered">{date(registration.created_at)}</td></tr>; })}</tbody></table></div>}{(page > 0 || total > 100) && <div className="workflow-actions"><Button variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous page</Button><span>Page {page + 1}</span><Button variant="outline" disabled={(page + 1) * 100 >= total} onClick={() => setPage((value) => value + 1)}>Next page</Button></div>}</>}</section>;
 }

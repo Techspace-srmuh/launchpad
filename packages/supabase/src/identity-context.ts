@@ -5,6 +5,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import type { ProfileRecord } from "./workflows";
 
 export interface Identity {
+  demo?: boolean;
   client: SupabaseClient | null;
   session: Session | null;
   profile: ProfileRecord | null;

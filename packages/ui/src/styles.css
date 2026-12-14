@@ -56,3 +56,32 @@ body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
 }
+
+.connection-banner {
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  text-align: center;
+  background: #fff3bd;
+  color: #473500;
+  font: 600 14px/1.5 system-ui;
+}
+body:has(.connection-banner) header { position: static; }
+:where(main, nav) :focus-visible { outline: 3px solid #916b00; outline-offset: 3px; }
+main :where(h1,h2,h3,p,dd,label,code) { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  html { scroll-padding-block: 88px calc(112px + env(safe-area-inset-bottom)); }
+  body main :is(input, select, textarea) { min-width: 0; max-width: 100%; font-size: 16px; }
+  body main :is(.workflow-actions, .workflow-form, .event-filter-tabs) :is(button,a),
+  body main .event-card-link { min-height: 44px; }
+  body main :is(.workflow-actions, .workflow-form) > * { min-width: 0; max-width: 100%; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body *, html body *::before, html body *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

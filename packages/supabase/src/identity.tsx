@@ -1,13 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createBrowserClient } from "./client";
 import type { BrowserConfig } from "./config";
 import { workflowError, type ProfileRecord } from "./workflows";
 import { IdentityContext } from "./identity-context";
 
-export function IdentityProvider({ config, children }: { config: BrowserConfig | null; children: ReactNode }) {
+type Role = "admin" | "student";
+const DemoProvider = process.env.NODE_ENV === "development"
+  ? lazy(() => import("./demo-provider")) : null;
+
+export function DemoButton({ role }: { role: Role }) {
+  const [error, setError] = useState(false);
+  if (process.env.NODE_ENV !== "development") return null;
+  return <>
+    <button className="demo-entry" type="button" onClick={() => {
+      try {
+        sessionStorage.setItem("launchpad-demo", role);
+        window.location.assign("/");
+      } catch { setError(true); }
+    }}>Try {role} demo <small>Skip sign-in · Local data only</small></button>
+    {error && <p role="alert">Allow session storage to use this demo.</p>}
+  </>;
+}
+
+export function IdentityProvider({ role, ...props }: { role: Role; config: BrowserConfig | null; children: ReactNode }) {
+  const [demo, setDemo] = useState<boolean | null>(DemoProvider ? null : false);
+  useEffect(() => {
+    if (!DemoProvider) return;
+    try { setDemo(sessionStorage.getItem("launchpad-demo") === role); }
+    catch { setDemo(false); }
+  }, [role]);
+  if (demo === null) return <p role="status">Opening Launchpad…</p>;
+  if (demo && DemoProvider) return (
+    <Suspense fallback={<p role="status">Preparing local demo…</p>}>
+      <DemoProvider role={role}>{props.children}</DemoProvider>
+    </Suspense>
+  );
+  return <ConnectedIdentity {...props} />;
+}
+
+function ConnectedIdentity({ config, children }: { config: BrowserConfig | null; children: ReactNode }) {
   const client = useMemo(() => config ? createBrowserClient(config) : null, [config]);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
@@ -22,7 +56,8 @@ export function IdentityProvider({ config, children }: { config: BrowserConfig |
     let active = true;
     const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
       if (active) {
-        if (nextSession && resolvedAccount.current !== nextSession.user.id) setLoading(true);
+        if (!nextSession) setLoading(false);
+        else if (resolvedAccount.current !== nextSession.user.id) setLoading(true);
         setSession(nextSession); setVersion((value) => value + 1);
       }
     });
@@ -44,7 +79,7 @@ export function IdentityProvider({ config, children }: { config: BrowserConfig |
     let active = true;
     if (!client || !session) {
       resolvedAccount.current = null;
-      setProfile(null); setIsAdmin(false); setLoading(false); return;
+      setProfile(null); setIsAdmin(false); return;
     }
     // Keep the current form mounted during a same-account refresh so saved
     // feedback and in-progress edits survive. Account changes still clear it.

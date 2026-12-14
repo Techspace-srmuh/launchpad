@@ -1,7 +1,8 @@
 "use client";
 
+import { BackLink } from "@launchpad/ui";
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import jsQR from "jsqr";
 import {
@@ -47,6 +48,14 @@ export function AttendanceScanner() {
   const [correctStatus, setCorrectStatus] = useState<boolean>(false);
   const [correctError, setCorrectError] = useState("");
   const [correctBusy, setCorrectBusy] = useState(false);
+
+  const correction = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const panel = correction.current;
+    if (!panel || !correctingId) return;
+    panel.showModal();
+    return () => panel.close();
+  }, [correctingId]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -112,7 +121,10 @@ export function AttendanceScanner() {
   }, []);
 
   useEffect(() => {
+    function pause() { if (document.hidden) stopCamera(); }
+    document.addEventListener("visibilitychange", pause);
     return () => {
+      document.removeEventListener("visibilitychange", pause);
       stopCamera();
     };
   }, [stopCamera, eventId]);
@@ -211,14 +223,16 @@ export function AttendanceScanner() {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
-    const scanFrame = async () => {
+    let lastFrame = -Infinity;
+    const scanFrame = async (time: number) => {
       if (generation !== cameraGeneration.current) return;
       const video = videoRef.current;
-      if (!video || video.readyState !== video.HAVE_ENOUGH_DATA) {
+      if (scanLock.current || time - lastFrame < 125 || !video || video.readyState < video.HAVE_CURRENT_DATA || !video.videoWidth) {
         animationFrameRef.current = requestAnimationFrame(scanFrame);
         return;
       }
 
+      lastFrame = time;
       if (detector) {
         try {
           const barcodes = await detector.detect(video);
@@ -243,8 +257,11 @@ export function AttendanceScanner() {
       ctx: CanvasRenderingContext2D | null
     ) => {
       if (!ctx) return;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.round(video.videoWidth * scale);
+      const height = Math.round(video.videoHeight * scale);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const code = jsQR(imageData.data, imageData.width, imageData.height);
@@ -288,7 +305,7 @@ export function AttendanceScanner() {
       <section className="workflow-panel">
         <h1>Event unavailable</h1>
         {error && <><p role="alert">{error}</p><Button variant="outline" onClick={() => setVersion((value) => value + 1)}>Retry attendance</Button></>}
-        <Link href="/events">Back to events</Link>
+        <BackLink href="/events">Back to events</BackLink>
       </section>
     );
   }
@@ -300,7 +317,7 @@ export function AttendanceScanner() {
 
   return (
     <section className="workflow-section">
-      <Link href="/events">Back to events</Link>
+      <BackLink href="/events">Back to events</BackLink>
       <div className="workflow-heading">
         <div>
           <h1>Attendance check-in</h1>
@@ -327,7 +344,7 @@ export function AttendanceScanner() {
       <div className="workflow-panel">
         <h2>Live QR Scanner</h2>
         <p>
-          Point your phone camera at the student’s event QR code. The server enforces matching event, active check-in window, and single check-in atomically.
+          Point the camera at one student’s QR pass. Wait for the result before scanning the next pass.
         </p>
 
         {cameraError && <p role="alert">{cameraError}</p>}
@@ -390,16 +407,16 @@ export function AttendanceScanner() {
               <tbody>
                 {attendanceList.map((item) => (
                   <tr key={item.attendance_id}>
-                    <td>{people[item.user_id]?.full_name ?? "Profile unavailable"}</td>
-                    <td>{people[item.user_id]?.roll_number ?? "—"}</td>
-                    <td>
+                    <td data-label="Student">{people[item.user_id]?.full_name ?? "Profile unavailable"}</td>
+                    <td data-label="Registration number">{people[item.user_id]?.roll_number ?? "—"}</td>
+                    <td data-label="Status">
                       <span className={`event-status ${item.checked_in ? "status-published" : "status-closed"}`}>
                         {item.checked_in ? "Checked in" : "Revoked"}
                       </span>
                     </td>
-                    <td>{new Date(item.checked_at).toLocaleTimeString()}</td>
-                    <td>Admin</td>
-                    <td>
+                    <td data-label="Time">{new Date(item.checked_at).toLocaleTimeString()}</td>
+                    <td data-label="Checked by">Admin</td>
+                    <td data-label="Correction">
                       {item.correction_reason ? (
                         <span>
                           {item.correction_reason}{" "}
@@ -409,10 +426,11 @@ export function AttendanceScanner() {
                         "—"
                       )}
                     </td>
-                    <td>
+                    <td data-label="Actions">
                       <Button
                         variant="outline"
                         onClick={() => {
+                          stopCamera();
                           setCorrectingId(item.attendance_id);
                           setCorrectStatus(!item.checked_in);
                           setCorrectReason("");
@@ -438,8 +456,10 @@ export function AttendanceScanner() {
 
       {/* Correction Modal / Form */}
       {correctingId && (
-        <div className="workflow-panel">
-          <h3>Correct attendance record</h3>
+        <dialog ref={correction} className="correction-sheet workflow-panel" aria-labelledby="correction-title"
+          onCancel={(event) => { if (correctBusy) event.preventDefault(); else setCorrectingId(null); }}>
+          <h3 id="correction-title">Correct attendance record</h3>
+          <p>{people[attendanceList.find(item => item.attendance_id === correctingId)?.user_id ?? ""]?.full_name}</p>
           <p>
             Changing status to: <strong>{correctStatus ? "Present (Checked in)" : "Absent (Revoked)"}</strong>
           </p>
@@ -471,7 +491,7 @@ export function AttendanceScanner() {
             </div>
             {correctError && <p role="alert">{correctError}</p>}
           </form>
-        </div>
+        </dialog>
       )}
     </section>
   );

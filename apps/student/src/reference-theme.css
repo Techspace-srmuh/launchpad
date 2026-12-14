@@ -183,11 +183,9 @@ h1, h2, h3 { letter-spacing: -.055em; }
 .student-event-card:nth-child(3) { animation-delay: .12s; }
 button, .nav-link, .mobile-nav-link { transition: background .18s ease, color .18s ease, border-color .18s ease, transform .2s ease, box-shadow .2s ease; }
 @media (prefers-reduced-motion: reduce) { .reference-intro-copy, .reference-featured, .reference-public-card, .account-page, .reference-small-card, .reference-notice-card, .student-event-card { animation: none; } *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
-.scroll-reveal-pending { opacity: 0; transform: translateY(12px); animation: none !important; transition: opacity .5s cubic-bezier(.2,.8,.2,1), transform .5s cubic-bezier(.2,.8,.2,1); }
-.scroll-reveal-pending.scroll-reveal-visible { opacity: 1; transform: translateY(0); }
 @keyframes student-art-drift-out { to { opacity: .16; transform: translateY(-18px) scale(.96); } }
 @supports (animation-timeline: view()) { .reference-intro-art, .reference-featured-art { animation: student-art-drift-out linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; } }
-@media (prefers-reduced-motion: reduce) { .scroll-reveal-pending { opacity: 1; transform: none; } .reference-intro-art, .reference-featured-art { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .reference-intro-art, .reference-featured-art { animation: none !important; } }
 
 @media (max-width: 1000px) and (min-width: 761px) {
   .main-nav { width: 70px; align-items: center; padding: 22px 8px; }
