@@ -17,7 +17,7 @@ import { AnnouncementNotifierProvider } from "../features/announcement-notifier"
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <IdentityProvider config={browserConfig.ok ? browserConfig.config : null}>
+    <IdentityProvider role="student" config={browserConfig.ok ? browserConfig.config : null}>
       <AnnouncementNotifierProvider>
         <StudentShell>{children}</StudentShell>
         <Toaster position="top-center" />
@@ -31,7 +31,8 @@ function StudentShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const identity = useIdentity();
   const { session, profile, loading } = identity;
-  const publicRoute = pathname === "/" || pathname === "/welcome" || pathname === "/account" || pathname === "/setup";
+  const protectedRoute = /^\/(events|my-events|profile|settings|announcements)(\/|$)/.test(pathname);
+  const publicRoute = !protectedRoute;
   const destination = !browserConfig.ok || loading || identity.error ? null
     : !session ? publicRoute ? null : "/account"
     : !isProfileComplete(profile)

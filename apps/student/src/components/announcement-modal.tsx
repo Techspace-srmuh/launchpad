@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { X, Bell, ArrowUpRight, Calendar } from "lucide-react";
 
@@ -20,27 +20,13 @@ interface AnnouncementModalProps {
 }
 
 export function AnnouncementModal({ announcement, onClose }: AnnouncementModalProps) {
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    },
-    [onClose],
-  );
-
+  const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!announcement) return;
-    document.addEventListener("keydown", handleKeyDown);
-    // Prevent body scrolling while modal is open
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [announcement, handleKeyDown]);
+    const dialog = ref.current;
+    if (!dialog || !announcement) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [announcement]);
 
   if (!announcement) return null;
 
@@ -51,16 +37,13 @@ export function AnnouncementModal({ announcement, onClose }: AnnouncementModalPr
   });
 
   return (
-    <div
+    <dialog ref={ref} aria-labelledby="announcement-modal-title"
       className="announcement-modal-backdrop"
-      role="presentation"
+      onCancel={onClose}
       onClick={onClose}
     >
       <div
         className="announcement-modal-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="announcement-modal-title"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="announcement-modal-header">
@@ -121,6 +104,6 @@ export function AnnouncementModal({ announcement, onClose }: AnnouncementModalPr
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

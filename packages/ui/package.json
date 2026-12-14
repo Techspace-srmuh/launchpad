@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./glass.css": "./src/glass.css",
+    "./worker": "./src/worker.ts",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {

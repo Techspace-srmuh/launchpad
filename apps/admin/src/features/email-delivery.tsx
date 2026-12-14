@@ -20,7 +20,7 @@ function emailError(error: unknown): string {
 }
 
 function EmailComposer({ notice, onQueued }: { notice: Notice; onQueued: () => void }) {
-  const { client, session, profile } = useIdentity();
+  const { client, session, profile, demo } = useIdentity();
   const [subject, setSubject] = useState(notice.title);
   const [body, setBody] = useState(`Hello {name},\n\n${notice.body}${notice.link_url ? "\n\n{link}" : ""}`);
   const [event, setEvent] = useState<{ title: string; starts_at: string } | null>(null);
@@ -69,7 +69,7 @@ function EmailComposer({ notice, onQueued }: { notice: Notice; onQueued: () => v
     {validation ? <p role="status">{validation}</p> : null}
     <Button type="button" variant="outline" disabled={busy || Boolean(validation) || eventLoading || Boolean(notice.event_id && !event)} onClick={() => setPreview(true)}>Preview email</Button>
     {preview ? <div className="workflow-panel" aria-label="Email preview"><p>Sample preview using your profile name; each recipient gets their own name.</p><h3>{renderEmailTemplate(subject.trim(), values)}</h3><p className="event-description">{renderEmailTemplate(body.trim(), values)}</p></div> : null}
-    <Button type="submit" disabled={busy || !preview || Boolean(validation) || Boolean(message)}>{busy ? "Queueing emails…" : "Send individual emails"}</Button>
+    <Button type="submit" disabled={demo || busy || !preview || Boolean(validation) || Boolean(message)}>{demo ? "Sending unavailable in demo" : busy ? "Queueing emails…" : "Send individual emails"}</Button>
     {message ? <p role="status">{message}</p> : null}{error ? <p role="alert">{error}</p> : null}
   </form>;
 }

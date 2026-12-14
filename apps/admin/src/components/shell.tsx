@@ -5,28 +5,23 @@ import {
   ArrowRight,
   Bell,
   CalendarDays,
-  ChartNoAxesColumn,
   ChevronRight,
-  CircleCheck,
   CircleHelp,
   House,
   LogOut,
   Megaphone,
-  Menu,
   Rocket,
   Search,
   Settings,
   Settings2,
   Shield,
   User,
-  UsersRound,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button, cn } from "@launchpad/ui";
-import { IdentityProvider, useIdentity } from "@launchpad/supabase";
+import { IdentityProvider, useIdentity, workflowError } from "@launchpad/supabase";
 
 import { browserConfig } from "../lib/config";
 import { AdminDashboard } from "../features/dashboard";
@@ -87,12 +82,7 @@ function MobileNavLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={cn(
-        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors shrink-0",
-        active
-          ? "bg-[#1C1C1C] text-white shadow-xs"
-          : "bg-[#FAFAFA] border border-[#E9E9ED] text-[#666B7A] hover:text-[#171717] hover:bg-[#F5F5F7]"
-      )}
+      className="control-tab"
     >
       {children}
     </Link>
@@ -125,9 +115,11 @@ function SidebarBrand() {
 }
 
 function AdminAccountCard() {
-  const { session, profile, client } = useIdentity();
+  const { session, profile, client, isAdmin } = useIdentity();
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  const trigger = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -136,10 +128,18 @@ function AdminAccountCard() {
         setMenuOpen(false);
       }
     }
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setMenuOpen(false);
+      trigger.current?.focus();
+    }
     if (menuOpen) {
+      document.addEventListener("keydown", dismiss);
       document.addEventListener("mousedown", handleClickOutside);
     }
     return () => {
+      document.removeEventListener("keydown", dismiss);
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [menuOpen]);
@@ -148,16 +148,21 @@ function AdminAccountCard() {
     if (!client) return;
     setBusy(true);
     try {
-      await client.auth.signOut();
+      setFailure("");
+      const { error } = await client.auth.signOut();
+      if (error) throw error;
       setMenuOpen(false);
+    } catch (error) {
+      setFailure(workflowError(error));
     } finally {
       setBusy(false);
     }
   }
 
-  const displayName = profile?.full_name || session?.user?.email?.split("@")[0] || "Admin";
+  const displayName = profile?.full_name || session?.user?.email?.split("@")[0] || "Account";
   const initial = (profile?.full_name?.[0] || session?.user?.email?.[0] || "A").toUpperCase();
-  const roleLabel = "Super Admin";
+  const roleLabel = isAdmin ? "Admin" : session ? "Student" : "Signed out";
+  if (!session) return <Link className="m-5 font-semibold" href="/account">Sign in to Control</Link>;
 
   return (
     <div className="p-4 border-t border-[#E9E9ED] mt-auto relative" ref={menuRef}>
@@ -169,7 +174,7 @@ function AdminAccountCard() {
         >
           <div className="px-3 py-2 border-b border-[#E9E9ED]/80 mb-1">
             <p className="text-xs font-semibold text-[#171717] truncate">{displayName}</p>
-            <p className="text-[11px] text-[#858B98] truncate">{session?.user?.email || "admin@techspace.club"}</p>
+            <p className="text-[11px] text-[#858B98] truncate">{session?.user?.email}</p>
           </div>
           <Link
             href="/profile"
@@ -200,11 +205,14 @@ function AdminAccountCard() {
             <LogOut className="w-4 h-4 text-[#B91C1C]" />
             {busy ? "Signing out…" : "Sign Out"}
           </button>
+          {failure && <p role="alert" className="p-2 text-sm text-red-800">{failure}</p>}
         </div>
       )}
 
       <button
         type="button"
+        ref={trigger}
+        aria-label={`Open account menu for ${displayName}`}
         aria-expanded={menuOpen}
         aria-haspopup="true"
         onClick={() => setMenuOpen((open) => !open)}
@@ -239,9 +247,9 @@ export function SetupNotice() {
   );
 }
 
-function DesktopSidebarNav() {
+function SidebarNav() {
   return (
-    <nav className="hidden lg:flex flex-1 flex-col px-4 py-4 space-y-1 overflow-y-auto" aria-label="Main navigation">
+    <nav className="flex flex-1 flex-col px-4 py-4 space-y-1 overflow-y-auto" aria-label="Main navigation">
       <NavLink href="/" activeExact>
         <House className="w-5 h-5 shrink-0" />
         Overview
@@ -250,14 +258,6 @@ function DesktopSidebarNav() {
         <CalendarDays className="w-5 h-5 shrink-0" />
         Events
       </NavLink>
-      <NavLink href="/events">
-        <UsersRound className="w-5 h-5 shrink-0" />
-        Registrations
-      </NavLink>
-      <NavLink href="/events">
-        <CircleCheck className="w-5 h-5 shrink-0" />
-        Attendance
-      </NavLink>
       <NavLink href="/announcements">
         <Megaphone className="w-5 h-5 shrink-0" />
         Announcements
@@ -265,10 +265,6 @@ function DesktopSidebarNav() {
       <NavLink href="/admins">
         <Shield className="w-5 h-5 shrink-0" />
         Admins
-      </NavLink>
-      <NavLink href="/events">
-        <ChartNoAxesColumn className="w-5 h-5 shrink-0" />
-        Reports
       </NavLink>
 
       <div className="my-3 border-t border-[#E9E9ED]" />
@@ -286,49 +282,28 @@ function DesktopSidebarNav() {
 }
 
 function MobileNavRail() {
+  const { demo } = useIdentity();
   return (
-    <nav
-      className="lg:hidden flex items-center gap-2 px-4 py-2.5 bg-white border-b border-[#E9E9ED] overflow-x-auto scrollbar-none"
-      aria-label="Main navigation"
-    >
-      <MobileNavLink href="/" activeExact>
-        Overview
-      </MobileNavLink>
-      <MobileNavLink href="/events">
-        Events
-      </MobileNavLink>
-      <MobileNavLink href="/events">
-        Registrations
-      </MobileNavLink>
-      <MobileNavLink href="/events">
-        Attendance
-      </MobileNavLink>
-      <MobileNavLink href="/announcements">
-        Announcements
-      </MobileNavLink>
-      <MobileNavLink href="/admins">
-        Admins
-      </MobileNavLink>
-      <MobileNavLink href="/events">
-        Reports
-      </MobileNavLink>
-      <MobileNavLink href="/setup">
-        Setup
-      </MobileNavLink>
-      <MobileNavLink href="/account">
-        Account
-      </MobileNavLink>
+    <nav className="control-tabs" aria-label="Main navigation">
+      <MobileNavLink href="/" activeExact><House />Overview</MobileNavLink>
+      <MobileNavLink href="/events"><CalendarDays />Events</MobileNavLink>
+      <MobileNavLink href="/announcements"><Megaphone />Updates</MobileNavLink>
+      {browserConfig.ok || demo
+        ? <MobileNavLink href="/admins"><Shield />Admins</MobileNavLink>
+        : <MobileNavLink href="/setup"><Settings />Setup</MobileNavLink>}
+      <MobileNavLink href="/account"><User />Account</MobileNavLink>
     </nav>
   );
 }
 
-function TopHeader({ onToggleMobileNav }: { onToggleMobileNav: () => void }) {
+function TopHeader() {
   const pathname = usePathname();
   const { session, profile } = useIdentity();
-  const [notificationOpen, setNotificationOpen] = useState(false);
+
 
   let pageTitle = "Overview";
   if (pathname.startsWith("/events")) pageTitle = "Events";
+  else if (pathname.startsWith("/students")) pageTitle = "Students";
   else if (pathname.startsWith("/announcements")) pageTitle = "Announcements";
   else if (pathname.startsWith("/admins")) pageTitle = "Admins";
   else if (pathname.startsWith("/setup")) pageTitle = "Setup";
@@ -338,79 +313,29 @@ function TopHeader({ onToggleMobileNav }: { onToggleMobileNav: () => void }) {
   const initial = (profile?.full_name?.[0] || session?.user?.email?.[0] || "A").toUpperCase();
 
   return (
-    <header className="h-20 min-h-[80px] bg-white border-b border-[#E9E9ED] px-6 sm:px-10 flex items-center justify-between sticky top-0 z-20">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onToggleMobileNav}
-          aria-label="Toggle navigation menu"
-          className="lg:hidden p-2 rounded-xl border border-[#E9E9ED] text-[#666B7A] hover:bg-[#FAFAFA] cursor-pointer"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-        <span className="text-[26px] font-bold text-[#171717] tracking-tight m-0 leading-tight block">
+    <header className="control-header min-h-16 sm:min-h-[72px] bg-white border-b border-[#E9E9ED] px-3 sm:px-6 flex items-center justify-between sticky top-0 z-20">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="text-lg sm:text-[26px] truncate font-bold text-[#171717] tracking-tight m-0 leading-tight block">
           {pageTitle}
         </span>
       </div>
 
-      <div className="flex items-center gap-4">
-        {/* Search Input */}
-        <div className="relative hidden md:block w-72 lg:w-96">
-          <Search className="w-4 h-4 text-[#858B98] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search events, users, registrations..."
-            className="w-full pl-10 pr-12 py-2.5 rounded-full bg-[#FAFAFA] border border-[#E9E9ED] text-sm text-[#171717] placeholder-[#858B98] focus:outline-none focus:border-[#FFD84D] focus:bg-white focus:ring-2 focus:ring-[#FFD84D]/25 transition-all"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                const target = e.currentTarget.value.trim();
-                if (target) window.location.href = `/events?search=${encodeURIComponent(target)}`;
-              }
-            }}
-          />
-          <kbd className="absolute right-3.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-semibold text-[#858B98] bg-white border border-[#E9E9ED] rounded shadow-2xs pointer-events-none">
-            ⌘K
-          </kbd>
-        </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <Link href="/events#event-search" aria-label="Search events"
+          className="hidden md:flex items-center gap-3 px-4 h-11 w-52 xl:w-72 rounded-full border border-[#E9E9ED] text-sm text-[#666B7A] hover:bg-[#FAFAFA]">
+          <Search size={17} /> Search events
+        </Link>
+        <Link href="/announcements" aria-label="Open announcements"
+          className="grid place-items-center size-11 rounded-xl border border-[#E9E9ED] text-[#666B7A] hover:bg-[#FAFAFA]">
+          <Bell size={20} />
+        </Link>
 
-        {/* Notifications Bell */}
-        <div className="relative">
-          <button
-            type="button"
-            aria-label="View notifications"
-            onClick={() => setNotificationOpen((open) => !open)}
-            className="w-10 h-10 rounded-xl border border-[#E9E9ED] bg-white hover:bg-[#FAFAFA] flex items-center justify-center text-[#666B7A] transition-colors relative cursor-pointer"
-          >
-            <Bell className="w-5 h-5" />
-            <span className="w-2 h-2 rounded-full bg-[#FFD84D] ring-2 ring-white absolute top-2.5 right-2.5" />
-          </button>
-
-          {notificationOpen && (
-            <div className="absolute right-0 mt-2 w-80 bg-white border border-[#E9E9ED] rounded-2xl shadow-xl p-4 z-50 animate-in fade-in-50 zoom-in-95 duration-150">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E9E9ED]">
-                <strong className="text-xs font-bold text-[#171717]">Announcements</strong>
-                <Link
-                  href="/announcements"
-                  onClick={() => setNotificationOpen(false)}
-                  className="text-[11px] font-semibold text-[#8A6800] hover:underline"
-                >
-                  View All
-                </Link>
-              </div>
-              <p className="text-xs text-[#666B7A] py-4 text-center">
-                Check announcements view for community bulletins.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* User avatar */}
         <Link
           href="/account"
           aria-label="Admin account"
           className="w-10 h-10 rounded-full bg-[#FFD84D] text-[#171717] font-bold text-sm flex items-center justify-center border border-[#E9E9ED] shadow-2xs hover:scale-105 transition-transform"
         >
-          {initial}
+          {session ? initial : <User size={19} />}
         </Link>
       </div>
     </header>
@@ -418,56 +343,25 @@ function TopHeader({ onToggleMobileNav }: { onToggleMobileNav: () => void }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-
   return (
-    <IdentityProvider config={browserConfig.ok ? browserConfig.config : null}>
-      <div className="min-h-screen bg-[#FAFAFA] flex overflow-x-hidden">
-        {/* Mobile Backdrop */}
-        {mobileNavOpen && (
-          <div
-            className="fixed inset-0 bg-black/30 z-40 lg:hidden backdrop-blur-xs"
-            onClick={() => setMobileNavOpen(false)}
-            aria-hidden="true"
-          />
-        )}
-
-        {/* Left Sidebar */}
-        <aside
-          className={cn(
-            "fixed inset-y-0 left-0 z-50 w-[288px] bg-white border-r border-[#E9E9ED] flex flex-col transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 shrink-0",
-            mobileNavOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
-          )}
-        >
-          <div className="flex items-center justify-between lg:block">
-            <SidebarBrand />
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(false)}
-              className="lg:hidden p-3 mr-2 text-[#858B98] hover:text-[#171717]"
-              aria-label="Close navigation menu"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          <DesktopSidebarNav />
-
+    <IdentityProvider role="admin" config={browserConfig.ok ? browserConfig.config : null}>
+      <div className="control-shell min-h-screen flex">
+        <aside className="control-sidebar hidden lg:flex sticky top-0 h-dvh w-72 shrink-0 bg-white border-r flex-col">
+          <SidebarBrand />
+          <SidebarNav />
           <AdminAccountCard />
         </aside>
-
-        {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0 max-w-full">
-          <TopHeader onToggleMobileNav={() => setMobileNavOpen((open) => !open)} />
+          <TopHeader />
           <MobileNavRail />
 
-          <main className="flex-1 px-6 py-6 sm:px-10 sm:py-8 max-w-[1536px] w-full mx-auto">
+          <main className="flex-1 px-4 py-3 sm:px-8 sm:py-8 max-w-[1536px] w-full mx-auto">
             {children}
           </main>
 
-          <footer className="border-t border-[#E9E9ED] py-4 px-6 sm:px-10 text-xs text-[#858B98] flex items-center justify-between">
+          <footer className="control-footer border-t border-[#E9E9ED] py-4 px-6 sm:px-10 text-xs text-[#858B98] flex items-center justify-between">
             <span>TechSpace Launchpad Control</span>
-            <span>Production Event Operations</span>
+            <span>Event operations</span>
           </footer>
         </div>
       </div>
@@ -476,11 +370,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 export function OverviewPage() {
-  const { session, isAdmin } = useIdentity();
+  const { session, isAdmin, loading, error, refresh, demo } = useIdentity();
+  if (loading) return <p role="status">Checking your account…</p>;
+  if (error) return <section className="workflow-panel"><p role="alert">{error}</p><Button onClick={() => void refresh()}>Retry</Button></section>;
 
   return (
     <>
-      <SetupNotice />
+      {!browserConfig.ok && !demo && <SetupNotice />}
       {session && isAdmin ? (
         <AdminDashboard />
       ) : session && !isAdmin ? (
@@ -494,51 +390,15 @@ export function OverviewPage() {
           </div>
         </section>
       ) : (
-        <>
-          <section className="workflow-panel p-8 sm:p-10 rounded-[22px] bg-white border border-[#E9E9ED] shadow-sm mb-8 flex flex-col md:flex-row items-center justify-between gap-8">
-            <div className="max-w-xl">
-              <span className="inline-flex items-center gap-2 text-xs font-bold tracking-widest text-[#8A6800] bg-[#FFF3BD] px-3 py-1 rounded-full mb-4">
-                ✦ CONTROL ROOM ✦
-              </span>
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-[#171717] tracking-tight leading-tight mb-3">
-                Good work starts with a clear view.
-              </h1>
-              <p className="text-sm sm:text-base text-[#666B7A] leading-relaxed mb-6">
-                One calm, organized dashboard to manage the TechSpace events your community shows up for.
-              </p>
-              <div className="flex items-center gap-4">
-                <Button asChild className="bg-[#FFD84D] hover:bg-[#F5CE40] text-[#171717] font-semibold rounded-xl px-5 py-2.5 shadow-xs">
-                  <Link href="/account">
-                    Sign in to Control <ArrowRight size={16} className="ml-2" />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" className="rounded-xl border-[#E9E9ED] text-[#171717] hover:bg-[#FAFAFA]">
-                  <Link href="/setup">View setup</Link>
-                </Button>
-              </div>
-            </div>
-
-            <div className="w-44 h-44 rounded-full bg-[#FFF3BD]/60 flex items-center justify-center p-4 relative shrink-0">
-              <img
-                src="/doodles/08_astronaut_coding_laptop.png"
-                alt="Astronaut with laptop"
-                className="w-full h-full object-contain"
-              />
-            </div>
-          </section>
-
-          <section className="workflow-panel">
-            <h2>Operations overview</h2>
-            <p>
-              Real-time event, registration, and attendance summaries across TechSpace Launchpad. Sign in with an authorized admin account to access active controls.
-            </p>
-            <div className="workflow-actions mt-4">
-              <Button asChild className="bg-[#FFD84D] text-[#171717] hover:bg-[#F5CE40] rounded-xl font-semibold">
-                <Link href="/account">Open account</Link>
-              </Button>
-            </div>
-          </section>
-        </>
+        <section className="control-welcome">
+          <div>
+            <span className="eyebrow">TECHSPACE · ADMIN</span>
+            <h1>Launchpad Control</h1>
+            <p>Publish events, check in participants and share updates with your club.</p>
+            <Button asChild><Link href="/account">Sign in to Control <ArrowRight size={18} /></Link></Button>
+          </div>
+          <img src="/doodles/08_astronaut_coding_laptop.png" alt="" width={260} height={260} />
+        </section>
       )}
     </>
   );

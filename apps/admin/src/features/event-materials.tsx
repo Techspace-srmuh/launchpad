@@ -1,7 +1,8 @@
 "use client";
 
+import { BackLink } from "@launchpad/ui";
+
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useIdentity, workflowError } from "@launchpad/supabase";
 import { Button } from "@launchpad/ui";
@@ -79,7 +80,7 @@ export function AdminEventMaterials() {
   }
 
   return <section className="workflow-section">
-    <Link href="/events">Back to events</Link>
+    <BackLink href="/events">Back to events</BackLink>
     <h1>Gallery & resources</h1>
     <p>External sharing is controlled by the file or album owner. Check access before publishing; anyone-with-link materials can be forwarded. Use approved restricted sharing for sensitive materials.</p>
     <Button variant="outline" disabled={busy || loading} onClick={() => setVersion((v) => v + 1)}>Refresh links</Button>

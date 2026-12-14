@@ -103,7 +103,7 @@ Phase 5 can proceed alongside Phase 4 after registration is stable. Phases 8 and
 - `npm run check`: **passed**, including application/shared/backend/tooling types, ESLint, **40 unit tests** and both Next.js production builds. Desktop/mobile navigation checks: **8/8 passed**, including denied direct access to `/admins` when configuration is absent.
 - Production browser checks: **4/4 passed**, including Google provider-disabled messaging, sanitized cancellation returns, absence of development password login, direct event/admin routes and HTTP 404 recovery. These controlled failure tests do not claim successful Google authentication.
 - `npm run test:live`: **one expanded integrated browser/API scenario passed** against MAIN. An initially incomplete, unverified student fills course/branch/section/mobile and immediately registers; private records remain isolated. A current admin grants access from `/admins`, the target can enter Control, self-revocation is rejected, another admin revokes access and subsequent API/page access is denied. Event publication/closing, capacity/duplicate failures, deployed event-read authorization and sign-out remain covered. All synthetic accounts, authorizations and event records were removed. The test exposed and corrected accessible labels for the mobile field and action selector. One earlier run hit an external event-read network failure; invocations are now bounded to 15 seconds and the passing run also checked the anonymous HTTP denial status.
-- **Remaining external setup:** MAIN Google provider is disabled. Configure an External-audience Google OAuth client and exact Supabase/app callbacks using the [Google setup runbook](docs/runbooks/google-auth.md), then test real personal/university logins and both initial admins. Synthetic identities do not verify real Google consent or account ownership. Phase 2 and public rollout remain incomplete until this passes.
+- **Release validation:** Google was enabled after the initial setup. Verify the exact deployed Supabase/app callbacks using the [Google setup runbook](docs/runbooks/google-auth.md), then test real personal/university logins and both initial admins. Synthetic identities do not verify real Google consent or account ownership. Phase 2 and public rollout remain incomplete until this passes.
 - **Next product phase:** secure event-specific QR attendance (Phase 4). Certificates and private questions remain Release 2; consent/retention, email and later release decisions are unchanged.
 
 ## Phase 3 - Events and registration
@@ -229,7 +229,7 @@ Phase 5 can proceed alongside Phase 4 after registration is stable. Phases 8 and
     - Production server tests `npm run test:production`: **4/4 passed** checking production routing, dynamic routes, and absence of development credentials.
     - Real browser/API live integration test `node scripts/test-live-events.mjs tests/live/dashboards.spec.ts`: **passed (32s)** against linked MAIN, exercising admin summary counts, student profile warning & completion, registration, attendance QR scanning and live activity update, audience isolation (non-registered student cannot see targeted notice), student access denial to Launchpad Control (`Admin access required`), and clean fixture teardown.
 - **Current limitations and remaining work:**
-  - Email delivery queue, retry worker, and sender verification remain pending unresolved decisions.
+  - The queue and retry worker were subsequently implemented. Gmail verification and continuous hosting remain pending.
   - Physical-device camera scanning remains pending physical hardware checks.
   - Certificates and private questions remain Release 2.
   - Neither Phase 6 nor Release 1 is declared complete until email delivery and remaining exit criteria are satisfied.
@@ -245,6 +245,13 @@ Phase 5 can proceed alongside Phase 4 after registration is stable. Phases 8 and
 **Deliverable:** Release 1 deployment with verified recovery and operating instructions.
 
 **Exit:** applicable AT-01-AT-10, AT-15 and main-database portion of AT-16 pass. No unresolved critical access or data-integrity failures. Certificate-specific checks remain pending until Release 2.
+
+### Local mobile and installation checks — 14 December 2026
+
+- Added role-specific manifests, icons, shortcuts and an offline retry page. The worker never writes API responses, private passes or profile data to Cache Storage. See the [device checklist](docs/runbooks/frontend-deployment.md#mobile-installation-and-updates).
+- Control uses a single mobile dock, task-specific event selection, title search and compact event cards. Dashboard shortcuts filter live events, starts within seven days, sign-up deadlines in the next 24 hours and drafts. Student passes follow event status and end time. Announcement read markers are scoped to the signed-in account.
+- Local Node 22 checks passed with 85 unit tests, both production builds, 26 development browser cases and 16 production browser cases. Four production cases use simulated accounts and API responses. Chromium viewport checks leave physical camera, installation and update checks open.
+- MAIN was inactive at the initial connection check. Gmail verification stopped because the worker app password was absent. Deployed OAuth, hosted delivery, recovery rehearsal and real-device evidence remain release gates.
 
 ## Phase 8 - Certificates
 
@@ -280,6 +287,14 @@ Phase 5 can proceed alongside Phase 4 after registration is stable. Phases 8 and
 **Deliverable:** Release 2 deployment with document/support workflows and recovery evidence.
 
 **Exit:** all AT-01-AT-16 pass for the implemented scope, with actual results and remaining limitations recorded.
+
+## UI verification scope, 14 December 2026
+
+Both development apps include isolated demo accounts. Calendar tests cover the Google link and downloaded Apple Calendar file. Browser emulation leaves physical iOS import and live account checks open.
+
+## Event operations, 15 December 2026
+
+Control Events uses dashboard-style cards with aggregated registration and attendance counts. Student cards omit totals. Student lookup uses existing RLS-protected reads. Event summaries are editable local drafts. Verify real MAIN counts and multi-account isolation, native model availability and physical iOS calendar import before release. Simulated browser API tests exercise the AI workflow without validating model output.
 
 ## Tracking work
 

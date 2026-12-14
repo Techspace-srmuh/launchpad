@@ -13,7 +13,7 @@ TechSpace Launchpad is a planned event platform for one university club. It pair
 | **Launchpad** | Students | Discover and register for events, view event QR codes and attendance, read announcements, and access event links and certificates |
 | **Launchpad Control** | Admins | Create events, manage registrations, check in attendees, publish announcements, issue certificates, and manage event links and questions |
 
-The two web apps are planned as separate deployments sharing one primary identity and data system. Launchpad is intended to be mobile friendly and installable as a PWA. The initial scope is one TechSpace university club, with a free tier first approach.
+The two web apps are planned as separate deployments sharing one primary identity and data system. Both production builds include install manifests, app shortcuts and a network-only service worker with an offline retry page. Registration, QR access and scanning require connectivity. See [mobile installation checks](docs/runbooks/frontend-deployment.md#mobile-installation-and-updates). The initial scope is one TechSpace university club, with a free tier first approach.
 
 ## Delivery plan
 
@@ -36,6 +36,12 @@ These are release requirements; only the development capabilities listed below a
 - **Announcements:** admin-published dashboard notices for all students or event registrants, with audience rules enforced by MAIN RLS. Optional event-associated HTTPS links can reference one shared signed OD PDF in Google Drive. Personalized email composition, preview, private queue and progress/retry controls are implemented; a server-only Gmail worker sends batches of ten without an application daily cap. Gmail credentials, a real send and continuous hosted operation remain pending. See the [announcements runbook](docs/runbooks/announcements.md) and [email setup](docs/runbooks/announcement-email.md).
 - **Redis:** optional authenticated event-read cache implementation, with fresh visibility/version checks and database fallback. The Edge Function is deployed to MAIN; Redis provisioning and real Redis connectivity remain pending. See the [Redis runbook](docs/runbooks/redis-events.md).
 
+In Control, open **Events** and select a card for its operations or use **+** for shortcuts. **Find student** searches existing profiles by name or registration number and shows their registration history. Only checked-in registrations count as attended, excluding cancelled events.
+
+Event pages offer editable summaries. The optional [browser Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) runs locally and may require an explicit model download. Unsupported browsers provide a labeled description excerpt. Copy the draft before leaving the page. Calendar actions create a one-time Google Calendar entry or Apple Calendar file for review.
+
+In development, open `/account` and choose **Try student demo** or **Try admin demo** for an isolated preview. Each tab uses sample data in memory. Reload resets changes and **Exit demo** returns to sign-in. Demo passes, registrations and announcements never reach MAIN. Production builds omit this entry point.
+
 The `/account` page supports Google sign-in for personal Gmail and university Google accounts. The university domain confirmed by the user is `stu.srmuviversity.ac.in`; it is not an eligibility restriction. MAIN's Google provider is enabled and the user reports working login; the [Google setup runbook](docs/runbooks/google-auth.md) documents callbacks and verification for additional origins. Password test-account login remains development-only, uses real Supabase accounts and cannot bypass backend permissions. No demo credentials are bundled. Dashboard announcements and shared OD links are implemented separately from email delivery. QR attendance is implemented and development-verified; physical-device camera checks remain pending; certificates and private questions remain later work.
 
 The initial authorized admin emails are `officialtechspaceclub@gmail.com` and `harutoxokura15@gmail.com`. Their backend authorizations are claimed only through matching confirmed Google identities; entering an email or changing profile metadata does not grant access. Existing admins can grant/revoke confirmed registered accounts from Control's Admin access screen. See the [policy decision](docs/decisions/005-student-onboarding-admin-access.md) for the data and security boundaries.
@@ -52,7 +58,7 @@ The specification chooses or proposes the following technology. Provider details
 | Identity and main data | Supabase Project 1: Auth, PostgreSQL, and row-level security |
 | Protected operations | Authenticated Edge Functions or protected PostgreSQL RPCs |
 | Certificate files | Private Supabase Storage in Project 2, accessed by a protected server-side service |
-| Email | External provider with a queued worker; provider and worker are TBD |
+| Email | Club Gmail SMTP with a private MAIN queue and Node/Nodemailer worker. Real delivery and hosting remain pending. |
 | Cache | Optional Redis REST event cache implemented; provider and credentials pending. PostgreSQL remains authoritative. See the [Redis runbook](docs/runbooks/redis-events.md). |
 | Event documents and photos | Store Google Drive and Google Photos links; media remains on those services |
 
@@ -82,7 +88,7 @@ The diagram shows the planned flow. Project 2 credentials must remain server sid
 
 The repository separates `apps/student` and `apps/admin`, shared browser packages under `packages`, and the two backend projects under `supabase/main` and `supabase/certificates`. See the [folder architecture](docs/architecture.md) for every directory's responsibility and [phase.md](phase.md) for dependencies, deliverables and completion criteria.
 
-The user originally authorized event development before Google sign-in, then selected the [onboarding and admin-access policy](docs/decisions/005-student-onboarding-admin-access.md). Personal Gmail is allowed and complete self-declared student details give immediate registration eligibility without approval. This does not establish university enrollment. Google provider activation remains pending. Email provider/queue decisions are required before Phase 5 delivery.
+The user originally authorized event development before Google sign-in, then selected the [onboarding and admin-access policy](docs/decisions/005-student-onboarding-admin-access.md). Personal Gmail is allowed and complete self-declared student details give immediate registration eligibility without approval. This does not establish university enrollment. Google was enabled in MAIN. See [decision 006](docs/decisions/006-gmail-announcement-email.md) for the selected email workflow.
 
 ## Local development
 
@@ -150,7 +156,7 @@ npm run test:e2e
 npm run test:production
 ```
 
-`check` runs frontend/backend TypeScript checks, ESLint, unit tests and both production builds. Browser smoke tests exercise navigation and direct routes on desktop/mobile layouts. `test:production` starts the built apps on ports 5193/5194 and checks dynamic routes, HTTP 404 and the absence of development password login; run it after `check` or `build`. Unit tests cover configuration and Redis hit/miss/invalidation/outage/auth behavior with simulated services. CI runs these checks on pull requests and pushes.
+`check` runs frontend/backend TypeScript checks, ESLint, unit tests and both production builds. Browser smoke tests exercise navigation and direct routes on desktop/mobile layouts. `test:production` starts the built apps on ports 5193/5194 and checks dynamic routes, HTTP 404, offline recovery and the absence of development password login. With a configured browser project URL, it also exercises the admin event picker and student pass using simulated API responses. Run it after `check` or `build`. Unit tests cover configuration and Redis hit/miss/invalidation/outage/auth behavior with simulated services. CI runs these checks on pull requests and pushes.
 
 With the Supabase CLI authenticated to the explicitly linked MAIN development project, run the real database and browser workflows separately:
 
@@ -173,7 +179,7 @@ Use `npm run build` to build both apps. Separate Next.js/Vercel deployment setti
 
 ## Open decisions
 
-- Google OAuth activation, exact hosted callback origins and real student/admin Google login validation remain setup work; eligibility and admin-management policy are decided.
+- Exact hosted callback origins and multi-account student/admin Google login validation remain release work; eligibility and admin-management policy are decided.
 - Configure the selected club Gmail sender credentials, verify a real send, and select/test continuous worker hosting. The user chose an own Node/Nodemailer worker and no application daily recipient cap; see [decision 006](docs/decisions/006-gmail-announcement-email.md).
 - How private query attachments, certificate retention, data retention, and institutional consent will be handled.
 - Which TechSpace-owned domains and authorized visual assets will be used at public launch.

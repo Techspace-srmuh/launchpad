@@ -161,6 +161,8 @@ flowchart LR
 - **Integration pending:** Google OAuth provider activation and real Google login validation. See the [onboarding/admin decision](docs/decisions/005-student-onboarding-admin-access.md) and [Google setup runbook](docs/runbooks/google-auth.md). These scoped decisions do not approve the whole draft specification.
 
 ### F02 — Events and registration (MVP)
+
+- **Calendar copy (user request, 14 December 2026).** Students and admins can choose Add to calendar for an eligible event. Verify that the Google Calendar link and Apple Calendar file preserve the title, start, end and venue without including student or pass data. This creates no database records, registration or ongoing sync.
 - **Admin:** Create/edit/publish/complete/cancel events with title, description, poster URL, date/time, venue, registration opening/closing, optional capacity.
 - **Student:** Browse published events, view details, register once, see confirmation and My Events.
 - **Rules:** Only published/open events accept registrations; eligibility and capacity are enforced **server-side and atomically**, including simultaneous requests; one active registration per student per event; clear handling of cancellation and closed registration.
@@ -204,6 +206,13 @@ flowchart LR
 - **Scope control:** no group chat, typing indicators, read receipts, real-time presence or voice/video chat. **Open:** choose private upload storage versus external link-only documents. For truly private attachments, avoid public Drive links.
 
 ### F08 — Minimal dashboards (MVP)
+
+**Event operations and participation lookup, requested 15 December 2026**
+
+- Admins open an event from Control Events to manage it, or use + for quick actions. Confirm that the card shows registration and check-in counts, while the student equivalent omits both totals. Each role can open the calendar options for eligible events.
+- Admins search by name or registration number and choose a profile. Verify that the history counts recorded check-ins separately from ended registrations without check-ins, pending events and cancellations. The existing profile, registration, attendance and event read policies apply. No new records or cross-student access for students.
+- Students and admins can summarize an accessible event description locally. Admins can edit and copy a draft for reports with recorded totals. Test both the on-device summarizer and the labeled source excerpt when unavailable. No external AI service, profile input, new storage or automatic publication.
+
 - **Admin:** upcoming events, registration counts, attendance counts and recent announcements; filtered participant CSV export.
 - **Student:** upcoming events, My Events/QR, latest announcements and shortcuts to relevant records.
 - No advanced analytics dashboards or cross-term reporting required.

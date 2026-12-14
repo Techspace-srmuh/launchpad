@@ -5,7 +5,7 @@ import { useIdentity, workflowError, type AttendanceRecord } from "@launchpad/su
 import { Button } from "@launchpad/ui";
 
 export function StudentEventQr({ eventId }: { eventId: string }) {
-  const { client, session } = useIdentity();
+  const { client, session, demo } = useIdentity();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<AttendanceRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -25,6 +25,12 @@ export function StudentEventQr({ eventId }: { eventId: string }) {
 
     void (async () => {
       try {
+        if (process.env.NODE_ENV === "development" && demo) {
+          const qr = await import("qrcode");
+          const url = await qr.toDataURL("launchpad-demo:" + eventId, { width: 280, margin: 3 });
+          if (active) setImageUrl(url);
+          return;
+        }
         // Fetch QR image with bearer token
         const res = await fetch(`/api/qr/${eventId}`, {
           signal: controller.signal,
@@ -69,13 +75,13 @@ export function StudentEventQr({ eventId }: { eventId: string }) {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [client, session, eventId, version]);
+  }, [client, demo, session, eventId, version]);
 
   return (
     <div className="workflow-panel qr-attendance-card">
       <h2>Your event attendance QR</h2>
       <p>
-        Present this private QR credential to an event admin at check-in. It is unique to this event and never reveals your registration number or personal details.
+        {demo ? "Sample pass for local testing only. Invalid at real events." : "Show this private code to an event admin at check-in."}
       </p>
 
       {loading ? (

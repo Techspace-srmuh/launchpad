@@ -38,8 +38,18 @@ Set Project 1 `NEXT_PUBLIC_MAIN_SUPABASE_URL`, `NEXT_PUBLIC_MAIN_SUPABASE_PUBLIS
 
 Redis configuration belongs to the MAIN Edge Function environment; see the [Redis runbook](redis-events.md) for exact deployment-origin CORS settings before enabling the cache flag. Project 2 is linked for future work but neither frontend contacts it. Do not add a Project 2 browser client.
 
-The password test-account form is gated by `process.env.NODE_ENV === "development"` and available only in `next dev`; Vercel Preview and Production builds omit it. Google sign-in code uses the app's current origin plus `/account` as its return URL. Enable the MAIN Google provider and add the exact student/admin HTTPS return URLs to Supabase's allowlist before testing hosted sign-in; see the [Google setup runbook](google-auth.md). MAIN's provider is currently disabled and no real Google login is claimed. Personal Gmail and university Google accounts are both allowed. Complete student onboarding gives immediate eligibility without approval; admins are assigned through protected backend records. Camera scanning, PWA install/update behavior and recovery verification remain later delivery phases.
+The password test-account form is gated by `process.env.NODE_ENV === "development"` and available only in `next dev`; Vercel Preview and Production builds omit it. Google sign-in code uses the app's current origin plus `/account` as its return URL. Verify the MAIN Google provider and add the exact student/admin HTTPS return URLs to Supabase's allowlist before testing hosted sign-in; see the [Google setup runbook](google-auth.md). The user previously confirmed real Google login on the development setup. Personal Gmail and university Google accounts are both allowed. Complete student onboarding gives immediate eligibility without approval; admins are assigned through protected backend records. Physical camera, installation, update and recovery verification remain release checks.
 
 ## Release check
 
 Run `npm run check`, `npm run test:e2e` and `npm run test:production`. The production suite starts the built servers on ports 5193/5194 and verifies direct dynamic routes, reloads, HTTP 404 and the absence of development password login. Test both deployed previews for navigation, direct visits and reloads of setup/account/event detail/edit/participants, denied access and missing configuration. Exercise the real event workflow before release. Public rollout remains gated by Phase 7. Local checks do not establish successful hosted deployment.
+
+## Mobile installation and updates
+
+1. Use separate HTTPS origins for the two production builds. Each registers its own root-scoped worker at `/sw.js`. Development servers skip registration. Check the manifest and both PNG sizes in each browser.
+2. On supported Android and iOS devices, add each app to the home screen. Record the OS, browser, build and result. Confirm the two icons can be distinguished and reopen the correct origin. Try the event shortcuts where supported.
+3. Sign in as a student and open a registered event pass. Use a second phone in Control to select the event, grant camera permission and scan. Check a denied permission, wrong event, duplicate scan, orientation change and backgrounding. Confirm backgrounding releases the camera. Verify CSV downloads and external links on the same devices.
+4. With the worker active, disconnect and reload. Expect a retry page. Reconnect and retry. Inspect Cache Storage for private records and confirm there are none. Never treat the offline page as evidence of attendance.
+5. Deploy a second preview build and reopen after closing all windows for that origin. Confirm the new version loads. Worker updates wait for existing clients to close so an active form is never forcibly reloaded.
+
+Record results alongside [Phase 7](../../phase.md#phase-7---release-1-launch-gate). Keep screenshots free of personal data, QR credentials and tokens.

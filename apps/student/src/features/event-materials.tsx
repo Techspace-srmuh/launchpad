@@ -1,7 +1,8 @@
 "use client";
 
+import { BackLink } from "@launchpad/ui";
+
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useIdentity, workflowError } from "@launchpad/supabase";
 import { Button } from "@launchpad/ui";
@@ -36,7 +37,7 @@ export function StudentEventMaterials() {
   }, [client, session, eventId, version]);
 
   return <section className="workflow-section materials-page">
-    <Link className="back-link" href={`/events/${eventId}`}>← Back to event</Link><span className="eyebrow">FROM THIS EVENT</span><h1>Gallery & resources</h1>
+    <BackLink href={`/events/${eventId}`}>Back to event</BackLink><span className="eyebrow">FROM THIS EVENT</span><h1>Gallery & resources</h1>
     <p>Open albums and resources shared by TechSpace for this event.</p>
     {loading ? <div className="workflow-panel state-panel" role="status">Loading event links…</div> : error ? <div className="workflow-panel state-panel"><p role="alert">{error}</p></div> : title === null ? <div className="workflow-panel state-panel"><h2>Event unavailable</h2><p>This event’s materials cannot be viewed.</p></div> : <>
       <h2 className="materials-event-title">{title}</h2>

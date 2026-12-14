@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { isProfileComplete, useIdentity, workflowError } from "@launchpad/supabase";
+import { DemoButton, isProfileComplete, useIdentity, workflowError } from "@launchpad/supabase";
 import { Button } from "@launchpad/ui";
 import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
 import { browserConfig } from "../lib/config";
@@ -77,7 +77,8 @@ export function AccountPage() {
     catch (failure) { setError(workflowError(failure)); }
     finally { setBusy(false); }
   }
-  return <section className="account-layout workflow-section"><div className="account-intro"><span className="eyebrow"><ShieldCheck size={15} /> CONTROL ROOM ACCESS</span><h1>Your admin space.</h1><p>Sign in to manage TechSpace events and the people who attend them.</p><span className="account-intro-art" aria-hidden="true"><ShieldCheck size={94} strokeWidth={1.2} /></span></div><div className="workflow-panel account-card"><span className="account-card-icon"><UserRound size={22} /></span><h2>Account</h2>
+  return <section className="account-layout workflow-section"><div className="account-intro"><span className="eyebrow"><ShieldCheck size={15} /> ADMIN ACCESS</span><h1>Launchpad Control</h1><p>Sign in to manage TechSpace events and the people who attend them.</p><span className="account-intro-art" aria-hidden="true"><ShieldCheck size={94} strokeWidth={1.2} /></span></div><div className="workflow-panel account-card"><span className="account-card-icon"><UserRound size={22} /></span><h2>Account</h2>
+    {!session && !loading && <DemoButton role="admin" />}
     {!client ? <p>MAIN Supabase settings are missing. <Link href="/setup">View setup</Link>.</p> : loading ? <p role="status">Checking your account…</p> : session ? <>
       <p>Signed in as <strong>{session.user.email}</strong></p>
       {!isProfileComplete(profile) && <p>Complete your student details to register for events. No manual approval is required.</p>}
@@ -88,7 +89,7 @@ export function AccountPage() {
         <Button disabled={busy} variant="outline" onClick={() => void signOut()}>Sign out</Button>
       </div>
     </> : <>
-      <p>Use your personal Gmail or university Google account. University addresses use <span>registration_number@stu.srmuviversity.ac.in</span>.</p>
+      <p>Use your personal Gmail or university Google account. Only authorized admins can manage events.</p>
       <Button disabled={busy} onClick={() => void signInWithGoogle()}>{busy ? "Connecting…" : "Continue with Google"}</Button>
       {(process.env.NODE_ENV === "development") && <form onSubmit={(event) => void signIn(event)} className="workflow-form"><p>Development access uses real test accounts provisioned in Supabase. It does not grant admin permission.</p><label>Email<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label><Button disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"}</Button></form>}
     </>}
