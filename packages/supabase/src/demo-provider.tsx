@@ -190,8 +190,17 @@ function exitDemo() {
   window.location.replace("/account");
 }
 
+const demos = new Map<"student" | "admin", ReturnType<typeof createDemo>>();
+
 export default function DemoProvider({ role, children }: { role: "student" | "admin"; children: ReactNode }) {
-  const [demo] = useState(() => createDemo(role === "admin"));
+  const [demo] = useState(() => {
+    let instance = demos.get(role);
+    if (!instance) {
+      instance = createDemo(role === "admin");
+      demos.set(role, instance);
+    }
+    return instance;
+  });
   const [profile, setProfile] = useState(demo.profile);
   useEffect(() => {
     const { data } = demo.client.auth.onAuthStateChange(event => { if (event === "SIGNED_OUT") exitDemo(); });

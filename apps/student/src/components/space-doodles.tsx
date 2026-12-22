@@ -14,7 +14,7 @@ const doodles = {
 
 export type DoodleScene = keyof typeof doodles;
 
-export function AstronautDoodle({ scene = "coding", className = "", priority = false }: { scene?: DoodleScene; className?: string; priority?: boolean }) {
+export function AstronautDoodle({ scene = "coding", className = "", priority = false, loading }: { scene?: DoodleScene; className?: string; priority?: boolean; loading?: "eager" | "lazy" }) {
   const doodle = doodles[scene];
-  return <Image src={doodle.src} alt="" aria-hidden="true" width={doodle.width} height={doodle.height} priority={priority} className={className} />;
+  return <Image src={doodle.src} alt="" aria-hidden="true" width={doodle.width} height={doodle.height} priority={priority} loading={loading} className={className} />;
 }

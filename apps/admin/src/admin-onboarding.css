@@ -1,0 +1,52 @@
+.control-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 420px);
+  min-height: 100svh;
+  margin-inline: auto;
+  padding: max(24px, env(safe-area-inset-top)) 20px 36px;
+  text-align: center;
+  color: #171717;
+  background: #fff;
+}
+
+.control-shell .control-entry { min-height: auto; }
+.control-entry-brand { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-align: left; }
+.control-entry-brand > svg { width: 42px; height: 42px; padding: 10px; border-radius: 13px; background: #ffda00; }
+.control-entry-brand strong, .control-entry-brand small { display: block; line-height: 1.2; }
+.control-entry-brand small { color: #62626a; }
+.control-entry-back { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 44px; margin-bottom: 10px; color: #62626a; font-size: 14px; }
+.control-entry-back svg, .control-entry-primary svg { width: 18px; height: 18px; }
+.control-entry-art { position: relative; isolation: isolate; display: grid; place-items: center; width: min(100%, 280px); height: 200px; margin: 24px auto 0; }
+.control-entry-art img { width: 74%; height: auto; max-height: 100%; object-fit: contain; z-index: 1; }
+.control-entry-welcome .control-entry-art { height: clamp(200px, 34svh, 320px); }
+.control-entry-welcome .control-entry-art img { width: 100%; }
+.control-entry-orbit { position: absolute; width: 65%; aspect-ratio: 1; border-radius: 50%; background: #fff8d7; }
+.control-entry-spark { position: absolute; top: 16%; left: 8%; z-index: 2; color: #9b7400; font-size: 24px; }
+.control-entry-spark-small { inset: auto 8% 18% auto; font-size: 16px; }
+.control-entry-copy { margin-top: 24px; }
+.control-entry-copy h1 { margin: 0; font-size: clamp(30px, 7vw, 42px); font-weight: 850; letter-spacing: -.045em; line-height: 1.04; }
+.control-entry-copy p { margin: 14px auto 0; color: #62626a; line-height: 1.55; overflow-wrap: anywhere; }
+.control-entry-actions { display: grid; gap: 14px; width: 100%; margin-top: 28px; }
+.control-entry-actions p[role="alert"] { color: #991b1b; }
+.control-entry-primary, .control-entry-google { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 10px 18px; border-radius: 16px; font-weight: 750; color: #171717; }
+.control-entry-primary { background: #ffda00; }
+.control-entry-google { border: 1px solid #cfc28b; background: #fff; box-shadow: 0 3px 0 #ffda00; cursor: pointer; }
+.control-entry-google:disabled { opacity: .6; cursor: default; }
+.control-entry-google svg { width: 21px; height: 21px; }
+.control-entry-secondary { padding: 10px; color: #62626a; font-size: 14px; cursor: pointer; }
+.control-entry-dev { text-align: left; }
+.control-entry :focus-visible { outline: 2px solid #8a6800; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .control-entry-art img { animation: control-float 5s ease-in-out infinite; }
+  .control-entry-spark { animation: control-twinkle 3s ease-in-out infinite; }
+  .control-entry-spark-small { animation-delay: -1.5s; }
+  .control-entry-copy, .control-entry-actions, .control-content-entry { animation: control-enter .45s ease-out both; }
+  .control-entry-actions { animation-delay: .1s; }
+}
+
+@keyframes control-float { 50% { transform: translateY(-7px); } }
+@keyframes control-twinkle { 50% { opacity: .45; transform: scale(.8); } }
+@keyframes control-enter { from { opacity: 0; transform: translateY(8px); } }

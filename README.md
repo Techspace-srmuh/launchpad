@@ -160,7 +160,7 @@ The certificate file is a planning template, not loaded by either frontend or an
 
 The Next.js migration renames `VITE_MAIN_*` fields to `NEXT_PUBLIC_MAIN_*`. Update older local files and hosted build variables, then restart development or rebuild production. Public variables are embedded at build time. Browser publishable keys cannot apply database migrations; migration access uses the separately authenticated Supabase CLI.
 
-The two Supabase CLI working directories are initialized and linked separately. MAIN has the identity/event migrations; CERTIFICATES has no product migrations. See the [Supabase setup runbook](docs/runbooks/supabase-setup.md) and [database/event runbook](docs/runbooks/database-events.md) for explicit target commands, verification and development account setup.
+The two Supabase CLI working directories are initialized and linked separately. MAIN has the identity/event migrations; CERTIFICATES has private storage buckets for Release 2 templates and PDFs. See the [Supabase setup runbook](docs/runbooks/supabase-setup.md) and [database/event runbook](docs/runbooks/database-events.md) for explicit target commands, verification and development account setup.
 
 ## Development checks
 

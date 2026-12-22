@@ -164,7 +164,9 @@ const RailToc = ({
 
     // the anchor starts at the top edge and sweeps to the bottom near the end, so the first and last headings are both reachable
     const remaining = Math.max(0, scrollHeight - viewHeight - scrollTop)
-    const line = Math.min(offset, scrollTop)
+    const firstSection = document.getElementById(items[0].id)
+    const sectionOffset = firstSection ? parseFloat(getComputedStyle(firstSection).scrollMarginTop) : 0
+    const line = Math.min(Math.max(offset, sectionOffset || 0), scrollTop)
     const anchor = line + Math.max(0, viewHeight - line - remaining)
 
     const tops = items.map((item) => {
@@ -272,7 +274,8 @@ const RailToc = ({
         scroller.scrollTop
       : el.getBoundingClientRect().top + window.scrollY
     const behavior = reduceMotion ? "auto" : "smooth"
-    ;(scroller ?? window).scrollTo({ top: top - offset, behavior })
+    const sectionOffset = parseFloat(getComputedStyle(el).scrollMarginTop) || 0
+    ;(scroller ?? window).scrollTo({ top: top - Math.max(offset, sectionOffset), behavior })
   }
 
   const active = Math.max(0, reached - 1)

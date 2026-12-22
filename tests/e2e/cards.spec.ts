@@ -76,7 +76,8 @@ test("admin searches student history by name and registration number", async ({ 
 test("Control denies unauthenticated event and student history routes", async ({ page }) => {
   for (const path of ["/students", "/events/00000000-0000-4000-8000-000000000001"]) {
     await page.goto(admin + path);
-    await expect(page.getByRole("heading", { name: /Sign in required|Setup needed/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
     await expect(page.getByRole("searchbox")).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
   }
 });

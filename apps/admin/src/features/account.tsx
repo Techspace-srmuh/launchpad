@@ -1,10 +1,12 @@
 "use client";
 
+import "../admin-onboarding.css";
+import Image from "next/image";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { DemoButton, isProfileComplete, useIdentity, workflowError } from "@launchpad/supabase";
 import { Button } from "@launchpad/ui";
-import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Rocket, UserRound } from "lucide-react";
 import { browserConfig } from "../lib/config";
 
 export function AccessGate({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
@@ -17,8 +19,39 @@ export function AccessGate({ children, admin = false }: { children: ReactNode; a
   return children;
 }
 
+function ControlBrand() {
+  return <Link className="control-entry-brand" href="/" aria-label="Launchpad Control home">
+    <Rocket aria-hidden="true" />
+    <span><strong>TechSpace</strong><small>Launchpad Control</small></span>
+  </Link>;
+}
+
+function ControlEntryArt({ welcome = false }: { welcome?: boolean }) {
+  return <div className="control-entry-art" aria-hidden="true">
+    <span className="control-entry-orbit" />
+    <Image src={welcome ? "/doodles/01_astronaut_coding_on_moon.png" : "/doodles/09_astronaut_presenting_analytics.png"} width={280} height={230} alt="" priority />
+    <span className="control-entry-spark">✦</span>
+    <span className="control-entry-spark control-entry-spark-small">✦</span>
+  </div>;
+}
+
+export function AdminWelcomePage() {
+  return <section className="control-entry control-entry-welcome" aria-labelledby="control-welcome-title">
+    <ControlBrand />
+    <ControlEntryArt welcome />
+    <div className="control-entry-copy">
+      <h1 id="control-welcome-title">Welcome to<br />Launchpad Control</h1>
+      <p>Run TechSpace events, check in participants, and keep students informed.</p>
+    </div>
+    <div className="control-entry-actions">
+      <Link className="control-entry-primary" href="/account">Get started <ArrowRight aria-hidden="true" /></Link>
+      <Link className="control-entry-secondary" href="/account">I already have an account</Link>
+    </div>
+  </section>;
+}
+
 export function AccountPage() {
-  const { client, session, profile, isAdmin, loading, error: identityError } = useIdentity();
+  const { client, session, profile, isAdmin, loading, refresh, error: identityError } = useIdentity();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -77,24 +110,45 @@ export function AccountPage() {
     catch (failure) { setError(workflowError(failure)); }
     finally { setBusy(false); }
   }
-  return <section className="account-layout workflow-section"><div className="account-intro"><span className="eyebrow"><ShieldCheck size={15} /> ADMIN ACCESS</span><h1>Launchpad Control</h1><p>Sign in to manage TechSpace events and the people who attend them.</p><span className="account-intro-art" aria-hidden="true"><ShieldCheck size={94} strokeWidth={1.2} /></span></div><div className="workflow-panel account-card"><span className="account-card-icon"><UserRound size={22} /></span><h2>Account</h2>
-    {!session && !loading && <DemoButton role="admin" />}
-    {!client ? <p>MAIN Supabase settings are missing. <Link href="/setup">View setup</Link>.</p> : loading ? <p role="status">Checking your account…</p> : session ? <>
-      <p>Signed in as <strong>{session.user.email}</strong></p>
-      {!isProfileComplete(profile) && <p>Complete your student details to register for events. No manual approval is required.</p>}
-      <div className="workflow-actions">
-        {!isProfileComplete(profile) ? <Button asChild><Link href="/profile">Complete student profile</Link></Button> : <Link href="/profile">Edit student profile</Link>}
-        <Link href="/events">Open events <ArrowRight size={15} /></Link>
-        {isAdmin && <Link href="/admins">Manage admin access</Link>}
+  const denied = session && !isAdmin && !identityError;
+  return <section className="control-entry" aria-labelledby="control-sign-in-title">
+    {!session && <Link className="control-entry-back" href="/"><ArrowLeft aria-hidden="true" /> Back to welcome</Link>}
+    <ControlBrand />
+    {!session && <ControlEntryArt />}
+    <div className="control-entry-copy">
+      <h1 id="control-sign-in-title">{denied ? "Admin access required" : session ? "Account" : "Sign in to continue"}</h1>
+      <p>{denied ? "This Google account does not have access to Launchpad Control."
+        : session ? <>Signed in as <strong>{session.user.email}</strong></>
+          : "Continue with your authorized TechSpace admin account."}</p>
+    </div>
+    <div className="control-entry-actions">
+      {loading ? <p role="status">Checking your account…</p> : session ? <>
+        {identityError && <Button variant="outline" onClick={() => void refresh()}>Retry access check</Button>}
+        {isAdmin && !identityError && <>
+          <Link className="control-entry-primary" href="/">Open Control <ArrowRight aria-hidden="true" /></Link>
+          <Link href="/profile">{isProfileComplete(profile) ? "Edit profile" : "Complete profile"}</Link>
+          <Link href="/admins">Manage admin access</Link>
+        </>}
         <Button disabled={busy} variant="outline" onClick={() => void signOut()}>Sign out</Button>
-      </div>
-    </> : <>
-      <p>Use your personal Gmail or university Google account. Only authorized admins can manage events.</p>
-      <Button disabled={busy} onClick={() => void signInWithGoogle()}>{busy ? "Connecting…" : "Continue with Google"}</Button>
-      {(process.env.NODE_ENV === "development") && <form onSubmit={(event) => void signIn(event)} className="workflow-form"><p>Development access uses real test accounts provisioned in Supabase. It does not grant admin permission.</p><label>Email<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label><Button disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"}</Button></form>}
-    </>}
-    {(error || identityError) && <p role="alert">{error || identityError}</p>}
-  </div></section>;
+      </> : <>
+        <button type="button" className="control-entry-google" disabled={busy || !client} onClick={() => void signInWithGoogle()}>
+          <svg viewBox="0 0 48 48" aria-hidden="true" className="google-mark"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6C44.4 38.02 46.98 31.87 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.78-4.59l-7.98-6.19A23.87 23.87 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
+          {busy ? "Connecting…" : "Continue with Google"}
+        </button>
+        {process.env.NODE_ENV === "development" && <>
+          <DemoButton role="admin" />
+          {client && <form onSubmit={(event) => void signIn(event)} className="workflow-form control-entry-dev">
+              <p>Development sign-in</p>
+              <label>Email<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+              <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+              <Button disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"}</Button>
+            </form>}
+        </>}
+        {!client && <p>Sign-in is currently unavailable. {process.env.NODE_ENV === "development" ? <Link href="/setup">View setup</Link> : "Contact TechSpace for help."}</p>}
+      </>}
+      {(error || identityError) && <p role="alert">{error || identityError}</p>}
+    </div>
+  </section>;
 }
 
 export function ProfilePage() {

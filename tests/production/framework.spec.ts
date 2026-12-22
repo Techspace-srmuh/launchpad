@@ -8,9 +8,16 @@ for (const surface of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript((role) => sessionStorage.setItem("launchpad-demo", role), surface.name);
-    await page.goto(`${surface.origin}/account`);
+    if (surface.name === "admin") {
+      await page.goto(surface.origin);
+      await expect(page.getByRole("heading", { name: "Welcome to Launchpad Control" })).toBeVisible();
+      await page.getByRole("link", { name: "I already have an account" }).click();
+      await expect(page).toHaveURL(surface.origin + "/account");
+    } else {
+      await page.goto(`${surface.origin}/account`);
+    }
     await expect(page.getByRole("button", { name: /Try (student|admin) demo|Exit demo/ })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: surface.name === "student" ? "Sign in to continue" : "Account" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
     // If this build has public backend settings, the Google entry point must
@@ -35,12 +42,13 @@ for (const surface of [
       : [`/events/${id}/materials`, `/events/${id}/export`, "/announcements", "/admins", `/events/${id}/attendance`, `/events/${id}/edit`, `/events/${id}/participants`, "/events/new"];
     const studentRedirect = surface.name === "student" && (await google.count()) > 0 && await google.isEnabled();
     const gate = page.getByRole("heading", {
-      name: studentRedirect ? "Sign in to continue" : /^(Sign in required|Setup needed)$/,
+      name: surface.name === "admin" || studentRedirect ? "Sign in to continue" : /^(Sign in required|Setup needed)$/,
     });
     for (const route of routes) {
       const response = await page.goto(`${surface.origin}${route}`);
       expect(response?.status()).toBe(200);
       await expect(gate).toBeVisible();
+      if (surface.name === "admin") await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
       if (studentRedirect) await expect(page).toHaveURL(surface.origin + "/account");
       await page.reload();
       await expect(gate).toBeVisible();
@@ -48,7 +56,8 @@ for (const surface of [
     }
     const missing = await page.goto(`${surface.origin}/not-a-launchpad-page`);
     expect(missing?.status()).toBe(404);
-    await page.getByRole("link", { name: /Return (home|to overview)/ }).click();
+    if (surface.name === "student") await page.getByRole("link", { name: "Return home" }).click();
+    else await page.goto(surface.origin);
     await expect(page).toHaveURL(`${surface.origin}/`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);

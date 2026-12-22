@@ -25,8 +25,11 @@ for (const surface of surfaces) {
       await page.getByRole("link", { name: "I already have an account" }).click();
       await page.getByRole("link", { name: "View setup" }).click();
     } else {
-      await expect(page.getByRole("status")).toContainText("Setup needed");
-      await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Setup", exact: true }).click();
+      await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Welcome to Launchpad Control" })).toBeVisible();
+      await page.getByRole("link", { name: "Get started" }).click();
+      await expect(page).toHaveURL(surface.origin + "/account");
+      await page.getByRole("link", { name: "View setup" }).click();
     }
     await expect(page).toHaveURL(`${surface.origin}/setup`);
     await expect(page.getByText("NEXT_PUBLIC_MAIN_SUPABASE_URL is required.", { exact: true })).toBeVisible();
@@ -36,8 +39,13 @@ for (const surface of surfaces) {
 
     const missing = await page.goto(`${surface.origin}/not-a-launchpad-page`);
     expect(missing?.status()).toBe(404);
-    await expect(page.locator("main")).toContainText("404");
-    await page.getByRole("link", { name: /Return (home|to overview)/ }).click();
+    if (surface.name === "student") {
+      await expect(page.locator("main")).toContainText("404");
+      await page.getByRole("link", { name: /Return (home|to overview)/ }).click();
+    } else {
+      await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
+      await page.goto(surface.origin);
+    }
     await expect(page).toHaveURL(`${surface.origin}/`);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -55,7 +63,7 @@ for (const surface of surfaces) {
     for (const route of routes) {
       const response = await page.goto(`${surface.origin}${route}`);
       expect(response?.status(), route).toBe(200);
-      await expect(page.getByRole("heading", { name: "Setup needed", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: surface.name === "student" ? "Setup needed" : "Sign in to continue", exact: true })).toBeVisible();
     }
     await page.goto(`${surface.origin}/setup`);
     const studentMobile = surface.name === "student" && (page.viewportSize()?.width ?? 0) <= 700;
@@ -71,11 +79,11 @@ for (const surface of surfaces) {
       await expect(page.getByRole("menuitem", { name: "Account Settings" })).toHaveCount(0);
       await page.goto(`${surface.origin}/account`);
     } else {
-      await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Setup", exact: true })).toHaveAttribute("aria-current", "page");
-      await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Account", exact: true }).click();
+      await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
+      await page.goto(`${surface.origin}/account`);
     }
     await expect(page).toHaveURL(`${surface.origin}/account`);
-    await expect(page.getByRole("heading", { name: surface.name === "student" ? "Sign in to continue" : "Account" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(`${surface.origin}/setup`);
     await page.reload();

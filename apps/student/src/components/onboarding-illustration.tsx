@@ -107,7 +107,7 @@ function RocketMedia({
         alt=""
         width={285}
         height={267}
-        priority={priority}
+        loading={priority ? "eager" : "lazy"}
         className="onboarding-art-img onboarding-art-rocket"
       />
       <video

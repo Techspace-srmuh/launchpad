@@ -2,7 +2,7 @@
 
 The CLI was initialized and both projects were linked on 20 November 2026. This setup does not implement authentication, product tables or certificate operations, and does not apply migrations.
 
-Subsequent event development applied MAIN migrations `20261120010000` and `20261120011000` and deployed `events-read`. CERTIFICATES has no product migrations. See the [database runbook](database-events.md) for the implemented schema and tests and the [Redis runbook](redis-events.md) for the optional cache function. Google OAuth and production onboarding remain deferred.
+Subsequent event development applied MAIN migrations `20261120010000` and `20261120011000` and deployed `events-read`. CERTIFICATES migration `20261222172103_private_certificate_buckets.sql` provisions the private `certificate-templates` and `certificate-pdfs` buckets for Release 2. See the [database runbook](database-events.md) for the implemented schema and tests and the [Redis runbook](redis-events.md) for the optional cache function. Google OAuth and production onboarding remain deferred.
 
 | Working directory | Purpose | Hosted project reference |
 |---|---|---|

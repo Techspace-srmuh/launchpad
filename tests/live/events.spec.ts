@@ -174,3 +174,28 @@ test("real admin publishes, student registers, and unauthorized direct requests 
     await studentContext.close();
   }
 });
+
+test("Control shell requires backend-confirmed admin access", async ({ page }) => {
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await page.goto(`${adminOrigin}/admins`);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(navigation).toHaveCount(0);
+
+  await login(page, adminOrigin, accounts.other);
+  await page.goto(`${adminOrigin}/admins`);
+  await expect(page.getByRole("heading", { name: "Admin access required" })).toBeVisible();
+  await expect(navigation).toHaveCount(0);
+
+  const student = createClient(url, key, { auth: { persistSession: false } });
+  const signIn = await student.auth.signInWithPassword(accounts.other);
+  expect(signIn.error).toBeNull();
+  expect((await student.rpc("admin_list_access")).error?.message).toContain("ADMIN_REQUIRED");
+  await student.auth.signOut();
+
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await login(page, adminOrigin, accounts.admin);
+  await page.goto(`${adminOrigin}/admins`);
+  await expect(page.getByRole("heading", { name: "Admin access", exact: true })).toBeVisible();
+  await expect(navigation.first()).toBeAttached();
+});

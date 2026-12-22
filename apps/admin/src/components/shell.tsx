@@ -24,6 +24,7 @@ import { Button, cn } from "@launchpad/ui";
 import { IdentityProvider, useIdentity, workflowError } from "@launchpad/supabase";
 
 import { browserConfig } from "../lib/config";
+import { AccountPage, AdminWelcomePage } from "../features/account";
 import { AdminDashboard } from "../features/dashboard";
 
 function NavLink({
@@ -235,18 +236,6 @@ function AdminAccountCard() {
   );
 }
 
-export function SetupNotice() {
-  return (
-    <div className={cn("setup-notice", browserConfig.ok ? "setup-notice-ready" : "")} role="status">
-      <span className="notice-indicator" />
-      <span>{browserConfig.ok ? "Browser configuration is ready" : "Setup needed to connect Control"}</span>
-      <Link href="/setup" className="notice-link">
-        View setup <ArrowRight size={13} />
-      </Link>
-    </div>
-  );
-}
-
 function SidebarNav() {
   return (
     <nav className="flex flex-1 flex-col px-4 py-4 space-y-1 overflow-y-auto" aria-label="Main navigation">
@@ -345,63 +334,49 @@ function TopHeader() {
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <IdentityProvider role="admin" config={browserConfig.ok ? browserConfig.config : null}>
-      <div className="control-shell min-h-screen flex">
-        <aside className="control-sidebar hidden lg:flex sticky top-0 h-dvh w-72 shrink-0 bg-white border-r flex-col">
-          <SidebarBrand />
-          <SidebarNav />
-          <AdminAccountCard />
-        </aside>
-        <div className="flex-1 flex flex-col min-w-0 max-w-full">
-          <TopHeader />
-          <MobileNavRail />
-
-          <main className="flex-1 px-4 py-3 sm:px-8 sm:py-8 max-w-[1536px] w-full mx-auto">
-            {children}
-          </main>
-
-          <footer className="control-footer border-t border-[#E9E9ED] py-4 px-6 sm:px-10 text-xs text-[#858B98] flex items-center justify-between">
-            <span>TechSpace Launchpad Control</span>
-            <span>Event operations</span>
-          </footer>
-        </div>
-      </div>
+      <AdminShell>{children}</AdminShell>
     </IdentityProvider>
   );
 }
 
-export function OverviewPage() {
-  const { session, isAdmin, loading, error, refresh, demo } = useIdentity();
-  if (loading) return <p role="status">Checking your account…</p>;
-  if (error) return <section className="workflow-panel"><p role="alert">{error}</p><Button onClick={() => void refresh()}>Retry</Button></section>;
+function AdminShell({ children }: { children: ReactNode }) {
+  const { session, isAdmin, loading, error } = useIdentity();
+  const pathname = usePathname();
+  if (loading) return <main className="mx-auto max-w-5xl p-6"><p role="status">Checking your account…</p></main>;
+  if (!session || !isAdmin || error) {
+    const localSetup = process.env.NODE_ENV === "development" && !browserConfig.ok && pathname === "/setup";
+    const welcome = pathname === "/" && !session && !error;
+    return <main className="mx-auto min-h-screen max-w-5xl px-4 sm:px-8">
+      {localSetup ? children : welcome ? <AdminWelcomePage /> : <AccountPage />}
+    </main>;
+  }
 
   return (
-    <>
-      {!browserConfig.ok && !demo && <SetupNotice />}
-      {session && isAdmin ? (
-        <AdminDashboard />
-      ) : session && !isAdmin ? (
-        <section className="workflow-panel">
-          <h1>Admin access required</h1>
-          <p>This account ({session.user.email}) is not authorized for admin operations.</p>
-          <div className="workflow-actions">
-            <Link href="/account" className="font-semibold text-[#8A6800] underline">
-              Open account
-            </Link>
-          </div>
-        </section>
-      ) : (
-        <section className="control-welcome">
-          <div>
-            <span className="eyebrow">TECHSPACE · ADMIN</span>
-            <h1>Launchpad Control</h1>
-            <p>Publish events, check in participants and share updates with your club.</p>
-            <Button asChild><Link href="/account">Sign in to Control <ArrowRight size={18} /></Link></Button>
-          </div>
-          <img src="/doodles/08_astronaut_coding_laptop.png" alt="" width={260} height={260} />
-        </section>
-      )}
-    </>
+    <div className="control-shell min-h-screen flex">
+      <aside className="control-sidebar hidden lg:flex sticky top-0 h-dvh w-72 shrink-0 bg-white border-r flex-col">
+        <SidebarBrand />
+        <SidebarNav />
+        <AdminAccountCard />
+      </aside>
+      <div className="flex-1 flex flex-col min-w-0 max-w-full">
+        <TopHeader />
+        <MobileNavRail />
+
+        <main className="control-content-entry flex-1 px-4 py-3 sm:px-8 sm:py-8 max-w-[1536px] w-full mx-auto">
+          {children}
+        </main>
+
+        <footer className="control-footer border-t border-[#E9E9ED] py-4 px-6 sm:px-10 text-xs text-[#858B98] flex items-center justify-between">
+          <span>TechSpace Launchpad Control</span>
+          <span>Event operations</span>
+        </footer>
+      </div>
+    </div>
   );
+}
+
+export function OverviewPage() {
+  return <AdminDashboard />;
 }
 
 export function SetupPage() {
